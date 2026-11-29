@@ -3216,6 +3216,8 @@
         ? (t.id === "ielts" ? "选择雅思后加载词库，学习记录保留。" : ("选择" + (t.name || "词库") + "后加载，学习记录保留。"))
         : (t.desc || "") + " · " + LEVEL_COUNT + " 组 · " + wordsIn + " 词条";
     }
+    const classroom = $("als-classroom");
+    if (classroom) classroom.href = ["gaokao", "zhongkao", "ielts"].includes(t.id) ? "als/?track=" + t.id : "als/";
     const sourceLink = $("ielts-sources-link");
     if (sourceLink) sourceLink.hidden = t.id !== "ielts";
   }
