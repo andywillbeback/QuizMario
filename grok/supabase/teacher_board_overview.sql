@@ -27,6 +27,12 @@
 -- when it is among that learner's latest 12 non-session events (到期信号).
 -- Weak scores use max(card wrongs, wrong-answer events), not the sum, and a
 -- wrong-book mark alone scores 1. That is the study-metrics.js rule.
+--
+-- practice_today (recorded-answer-events-v1) is the class sum of answer events
+-- on that local calendar day: vocab.answer_correct, vocab.answer_wrong, and
+-- vocab.answer_unknown. It is not the progress index, not 总练习量, and it does
+-- not count wrong-book marks, due signals, notebook adds, or sessions. The
+-- count is taken from window_events, which this function already materializes.
 
 create or replace function public.teacher_class_board_overview(tz_offset_minutes integer default 0)
 returns jsonb
@@ -478,6 +484,15 @@ begin
     left join event_counts c on c.user_id = u.user_id and c.idx = d.idx
     group by u.user_id
   ),
+  answer_today as (
+    select w.user_id, count(*)::int as n
+    from window_events w
+    where w.local_day = to_char((select local_today from bounds), 'YYYY-MM-DD')
+      and w.event_type in (
+        'vocab.answer_correct', 'vocab.answer_wrong', 'vocab.answer_unknown'
+      )
+    group by w.user_id
+  ),
   session_active as (
     select w.user_id, true as active
     from window_events w
@@ -533,6 +548,7 @@ begin
         coalesce(tl.label, '待核对') as track_label,
         coalesce(cr.touched, 0) as touched,
         case when pr.total = 0 and coalesce(cr.touched, 0) > 0 then null else pr.total end as practice_total,
+        coalesce(atn.n, 0) as practice_today,
         coalesce(cr.credit, 0) as credit,
         jsonb_build_array(
           coalesce(cr.b0, 0), coalesce(cr.b1, 0), coalesce(cr.b2, 0), coalesce(cr.b3, 0), coalesce(cr.b4, 0)
@@ -563,6 +579,7 @@ begin
       left join directory dir on dir.user_id = p.user_id
       left join card_roll cr on cr.user_id = p.user_id
       left join practice_roll pr on pr.user_id = p.user_id
+      left join answer_today atn on atn.user_id = p.user_id
       left join track_label tl on tl.user_id = p.user_id
       left join event_series es on es.user_id = p.user_id
       left join session_active sa on sa.user_id = p.user_id
@@ -575,6 +592,7 @@ begin
     'snapshot_version', 'teacher-board-overview-v1',
     'calculation_version', 'teacher-metrics-2026-11-09.ielts1',
     'practice_total_version', 'recorded-practice-v1',
+    'practice_today_version', 'recorded-answer-events-v1',
     'generated_at', (select now_at from bounds),
     'event_since', (select since_at from bounds),
     'tz_offset_minutes', tz_off,
@@ -583,6 +601,7 @@ begin
       'progress', (select count(*) from public.user_progress),
       'cards', (select count(*) from touched_cards),
       'practice_total', (select coalesce(sum(total), 0) from practice_roll),
+      'practice_today', (select coalesce(sum(n), 0)::int from answer_today),
       'events', (select count(*) from window_events)
     ),
     'students', (select rows from students)

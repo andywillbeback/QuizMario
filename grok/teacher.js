@@ -353,7 +353,8 @@
   function renderKpis(data) {
     $("kpi-students").textContent = String(data.kpis.students);
     $("kpi-active").textContent = String(data.kpis.active7);
-    $("kpi-mastery").textContent = data.kpis.mastery == null ? "—" : String(data.kpis.mastery);
+    var today = data.kpis ? data.kpis.practiceToday : null;
+    $("kpi-practice-today").textContent = today == null ? "—" : String(today);
     $("kpi-weak").textContent = String(data.kpis.weak);
   }
 
@@ -866,7 +867,7 @@
     board = null; selectedId = '';
     Object.keys(charts).forEach(destroyChart);
     ['student-body','detail-summary','detail-data-notes','detail-title','detail-progress','detail-stats','student-inventory','student-timeline'].forEach(function(id){var el=$(id);if(el){el.innerHTML='';el.textContent='';}});
-    ['kpi-students','kpi-active','kpi-mastery','kpi-weak'].forEach(function(id){var el=$(id);if(el)el.textContent='—';});
+    ['kpi-students','kpi-active','kpi-practice-today','kpi-weak'].forEach(function(id){var el=$(id);if(el)el.textContent='—';});
   }
   function showLogin() {
     stopAutoRefresh();clearPrivateDisplay();
