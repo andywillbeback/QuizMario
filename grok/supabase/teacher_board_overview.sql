@@ -203,6 +203,50 @@ begin
     from card_forget
     group by user_id
   ),
+  card_practice as (
+    select
+      user_id,
+      sum(correct + wrong + unknown) as ordinary,
+      sum(greatest(
+        coalesce((card #>> '{spelling,correct}')::numeric, 0)
+          + coalesce((card #>> '{spelling,wrong}')::numeric, 0)
+          + coalesce((card #>> '{spelling,unknown}')::numeric, 0),
+        coalesce((card #>> '{spelling,typed,correct}')::numeric, 0)
+          + coalesce((card #>> '{spelling,typed,wrong}')::numeric, 0)
+          + coalesce((card #>> '{spelling,typed,unknown}')::numeric, 0)
+          + coalesce((card #>> '{spelling,mc,correct}')::numeric, 0)
+          + coalesce((card #>> '{spelling,mc,wrong}')::numeric, 0)
+          + coalesce((card #>> '{spelling,mc,unknown}')::numeric, 0)
+      )) as spelling,
+      sum(
+        coalesce((card #>> '{polysemy,correct}')::numeric, 0)
+        + coalesce((card #>> '{polysemy,wrong}')::numeric, 0)
+        + coalesce((card #>> '{polysemy,unknown}')::numeric, 0)
+        + coalesce((card #>> '{collocationEvidence,correct}')::numeric, 0)
+        + coalesce((card #>> '{collocationEvidence,wrong}')::numeric, 0)
+        + coalesce((card #>> '{collocationEvidence,unknown}')::numeric, 0)
+      ) as other
+    from touched_cards
+    group by user_id
+  ),
+  practice_roll as (
+    select p.user_id,
+      greatest(coalesce(daily.n, 0), coalesce(c.ordinary, 0),
+        coalesce((p.save #>> '{practice,hint,n}')::numeric, 0),
+        coalesce((p.save #>> '{practice,meaning,n}')::numeric, 0))
+      + greatest(coalesce(c.spelling, 0),
+        coalesce((p.save #>> '{practice,spelling,n}')::numeric, 0))
+      + coalesce(c.other, 0) as total
+    from public.user_progress p
+    left join card_practice c on c.user_id = p.user_id
+    cross join lateral (
+      select sum(coalesce((b.value->>'c')::numeric, 0)
+        + coalesce((b.value->>'w')::numeric, 0)
+        + coalesce((b.value->>'unk')::numeric, 0)) as n
+      from jsonb_each(case when jsonb_typeof(p.save->'daily') = 'object'
+        then p.save->'daily' else '{}'::jsonb end) b
+    ) daily
+  ),
   card_tracks as (
     select distinct user_id, track
     from card_facts
@@ -488,6 +532,7 @@ begin
         end as cls,
         coalesce(tl.label, '待核对') as track_label,
         coalesce(cr.touched, 0) as touched,
+        case when pr.total = 0 and coalesce(cr.touched, 0) > 0 then null else pr.total end as practice_total,
         coalesce(cr.credit, 0) as credit,
         jsonb_build_array(
           coalesce(cr.b0, 0), coalesce(cr.b1, 0), coalesce(cr.b2, 0), coalesce(cr.b3, 0), coalesce(cr.b4, 0)
@@ -517,6 +562,7 @@ begin
       left join public.user_progress up on up.user_id = p.user_id
       left join directory dir on dir.user_id = p.user_id
       left join card_roll cr on cr.user_id = p.user_id
+      left join practice_roll pr on pr.user_id = p.user_id
       left join track_label tl on tl.user_id = p.user_id
       left join event_series es on es.user_id = p.user_id
       left join session_active sa on sa.user_id = p.user_id
@@ -528,6 +574,7 @@ begin
   select jsonb_build_object(
     'snapshot_version', 'teacher-board-overview-v1',
     'calculation_version', 'teacher-metrics-2026-11-09.ielts1',
+    'practice_total_version', 'recorded-practice-v1',
     'generated_at', (select now_at from bounds),
     'event_since', (select since_at from bounds),
     'tz_offset_minutes', tz_off,
@@ -535,6 +582,7 @@ begin
     'source_counts', jsonb_build_object(
       'progress', (select count(*) from public.user_progress),
       'cards', (select count(*) from touched_cards),
+      'practice_total', (select coalesce(sum(total), 0) from practice_roll),
       'events', (select count(*) from window_events)
     ),
     'students', (select rows from students)

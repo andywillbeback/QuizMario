@@ -270,6 +270,32 @@ assert.deepStrictEqual(classView(overviewBoard), classView(board), "overview fac
 assert.strictEqual(overviewBoard.students[0].detailPending, true);
 assert.throws(function () { api.fromOverview(Object.assign({}, facts, { snapshot_version: "old" })); }, /校验/);
 assert.throws(function () { api.fromOverview(Object.assign({}, facts, { days: ["2000-01-01"] })); }, /本地日期/);
+const cumulativeSaves = [
+  { user_id: "history", save: {
+    daily: { "2026-01-01": { c: 5, w: 3, unk: 2, rc: 1, rw: 2 } },
+    practice: { hint: { n: 10 }, meaning: { n: 8 }, spelling: { n: 5 } },
+    cards: { "0::answer": { correct: 4, wrong: 3, unknown: 2,
+      spelling: { correct: 2, typed: { correct: 2 }, mc: { wrong: 2 } },
+      polysemy: { unknown: 1 }, collocationEvidence: { correct: 2, wrong: 1 } } },
+  } },
+  { user_id: "unknown", save: { cards: { "0::answer": { state: "review" } } } },
+  { user_id: "new", save: {} },
+];
+const cumulativeFacts = api.overviewFacts(cumulativeSaves, [], [], now);
+const cumulativeOverview = api.fromOverview(cumulativeFacts);
+const cumulativeFull = api.buildBoard(cumulativeSaves, [], [], now);
+function practiceCount(board, id) {
+  return board.students.find(function (student) { return student.id === id; }).practiceTotal;
+}
+for (const result of [cumulativeOverview, cumulativeFull]) {
+  assert.strictEqual(practiceCount(result, "history"), 19);
+  assert.strictEqual(practiceCount(result, "unknown"), null);
+  assert.strictEqual(practiceCount(result, "new"), 0);
+}
+assert.strictEqual(cumulativeFacts.source_counts.practice_total, 19);
+assert.throws(function () {
+  api.fromOverview(Object.assign({}, cumulativeFacts, { source_counts: { practice_total: 20 } }));
+}, /总练习量校验/);
 function dayKeyFromOffset(ms, offsetMin) {
   var shifted = new Date(ms - offsetMin * 60000);
   var y = shifted.getUTCFullYear();
