@@ -132,6 +132,28 @@ assert.ok(boardHead.includes("security invoker"));
 assert.ok(!boardHead.includes("security definer"));
 assert.ok(sql.includes("revoke all on function public.teacher_class_board() from anon"));
 
+const overviewSql = read("grok/supabase/teacher_board_overview.sql");
+assert.ok(overviewSql.includes("function public.teacher_class_board_overview"));
+assert.ok(overviewSql.includes("security invoker"));
+assert.ok(overviewSql.includes("raise exception 'not_teacher'"));
+assert.ok(overviewSql.includes("statement_timeout = '20s'"));
+assert.ok(overviewSql.includes("revoke all on function public.teacher_class_board_overview(integer) from anon"));
+assert.ok(overviewSql.includes("grant execute on function public.teacher_class_board_overview(integer) to authenticated"));
+assert.ok(overviewSql.includes("teacher-board-overview-v1"));
+assert.ok(!/function public\.teacher_class_board_overview[\s\S]{0,240}security definer/.test(overviewSql));
+assert.ok(!/user_metadata/.test(overviewSql), "overview SQL must not authorize from user metadata");
+assert.ok(!/service_role/.test(overviewSql));
+for (const secret of ["service_role", "eyJ"]) {
+  assert.ok(!overviewSql.includes(secret + "_key") && !overviewSql.includes("sb_secret_"));
+}
+assert.ok(js.includes('rpc("teacher_class_board_overview"'));
+assert.ok(js.includes("tz_offset_minutes"));
+const overviewCall = js.indexOf('rpc("teacher_class_board_overview"');
+const overviewDeadline = js.indexOf("25000", overviewCall);
+assert.ok(overviewDeadline > overviewCall && overviewDeadline < overviewCall + 700, "first paint keeps the 25s deadline");
+assert.ok(js.includes("timeout: 90000"), "the heavy snapshot does not use the first-paint deadline");
+assert.ok(js.indexOf("readClassPayload", js.indexOf("async function loadClass")) > js.indexOf("async function loadClass"));
+
 assert.ok(!index.includes('href="teacher.html"'), "students do not get a teacher-board link");
 assert.ok(!login.includes('href="teacher.html"') && !login.includes("教师看板"), "login has no teacher board");
 
@@ -221,6 +243,42 @@ assert.strictEqual(board.activity.counts.reduce(function (a, b) { return a + b; 
 assert.ok(board.modes.labels.indexOf("看英选义") >= 0);
 assert.ok(board.modes.labels.indexOf("到期信号") >= 0);
 assert.ok(board.modes.labels.indexOf("答对") === -1, "recognition payload replaces the generic correct slice");
+const facts = api.overviewFacts(progress, events, [
+  { user_id: "student-a", masked_email: "anchor@school.com" },
+], now);
+const overviewBoard = api.fromOverview(facts);
+function classView(data) {
+  return {
+    kpis: data.kpis,
+    mastery: data.mastery,
+    activity: data.activity,
+    duration: data.duration,
+    forget: { labels: data.forget.labels, counts: data.forget.counts },
+    modes: data.modes,
+    weak: data.weak.map(function (row) { return { word: row.word, score: row.score, students: row.students, gloss: row.gloss }; }),
+    students: data.students.map(function (st) {
+      return {
+        id: st.id, email: st.email, name: st.name, cls: st.cls, trackLabel: st.trackLabel,
+        touched: st.touched, mastery: st.mastery, weakCount: st.weakCount, active7: st.active7,
+        updatedAt: st.updatedAt, review: api.reviewDueCount(st.forget),
+      };
+    }),
+    groups: (data.groups || []).map(function (group) { return group.key + ":" + group.students.length; }),
+  };
+}
+assert.deepStrictEqual(classView(overviewBoard), classView(board), "overview facts paint the same class board");
+assert.strictEqual(overviewBoard.students[0].detailPending, true);
+assert.throws(function () { api.fromOverview(Object.assign({}, facts, { snapshot_version: "old" })); }, /校验/);
+assert.throws(function () { api.fromOverview(Object.assign({}, facts, { days: ["2000-01-01"] })); }, /本地日期/);
+function dayKeyFromOffset(ms, offsetMin) {
+  var shifted = new Date(ms - offsetMin * 60000);
+  var y = shifted.getUTCFullYear();
+  var m = shifted.getUTCMonth() + 1;
+  var day = shifted.getUTCDate();
+  return y + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+}
+assert.strictEqual(dayKeyFromOffset(now.getTime(), now.getTimezoneOffset()), api.dayKey(now));
+
 assert.strictEqual(board.weak[0].word, "advice");
 assert.strictEqual(board.weak[0].score, 2, "save and event may refer to the same failure");
 assert.strictEqual(board.weak[1].word, "adult");
@@ -841,7 +899,47 @@ api.readClassPayload({
   }, function (err) {
     assert.strictEqual(once, 1);
     assert.strictEqual(err.code, "not_teacher");
-    console.log("teacher-dashboard ok");
+    const teacher = { app_metadata: { role: "teacher" } };
+    const calls = [];
+    return api.loadClass({
+      rpc: function (name) {
+        calls.push(name);
+        if (name === "teacher_class_board_overview") {
+          return Promise.resolve({ error: { code: "PGRST202", message: "Could not find the function public.teacher_class_board_overview" } });
+        }
+        return Promise.resolve({
+          data: { snapshot_version: "teacher-board-v2", generated_at: now.toISOString(), progress: [], events: [], directory: [] },
+        });
+      },
+    }, teacher).then(function (data) {
+      assert.deepStrictEqual(calls, ["teacher_class_board_overview", "teacher_class_board"]);
+      assert.strictEqual(data.detailReady, true);
+      assert.strictEqual(data.empty, true);
+      return api.loadClass({
+        rpc: function (name, args) {
+          assert.strictEqual(name, "teacher_class_board_overview");
+          assert.strictEqual(typeof args.tz_offset_minutes, "number");
+          return Promise.resolve({ data: facts });
+        },
+      }, teacher);
+    }).then(function (painted) {
+      assert.strictEqual(painted.detailReady, false);
+      assert.strictEqual(painted.kpis.students, board.kpis.students);
+      assert.strictEqual(painted.kpis.weak, board.kpis.weak);
+      let deniedCalls = 0;
+      return api.loadClass({
+        rpc: function () {
+          deniedCalls += 1;
+          return Promise.resolve({ error: { message: "not_teacher", code: "42501" } });
+        },
+      }, teacher).then(function () {
+        throw new Error("overview not_teacher should fail");
+      }, function (err) {
+        assert.strictEqual(deniedCalls, 1);
+        assert.strictEqual(err.code, "not_teacher");
+        console.log("teacher-dashboard ok");
+      });
+    });
   });
 }).catch(function (err) {
   console.error(err);

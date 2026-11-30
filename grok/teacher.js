@@ -62,8 +62,32 @@
     return normalized;
   }
 
-  /** One teacher RPC, retried when the browser reports Failed to fetch. */
-  async function readClassPayload(client, opts) {
+  function parseRpcBody(data) {
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (e) { data = null; }
+    }
+    return data;
+  }
+
+  function deniedError() {
+    var denied = new Error(api.DENIED_MESSAGE);
+    denied.code = "not_teacher";
+    return denied;
+  }
+
+  /** The overview RPC is not installed yet. Fall back to the full snapshot. */
+  function isMissingOverviewError(err) {
+    if (!err || isNotTeacherError(err)) return false;
+    var text = String(err.code || "") + " " + String(err.message || err.details || "");
+    return /teacher_class_board_overview|PGRST202|could not find the function|schema cache/i.test(text);
+  }
+
+  /**
+   * First paint. One 25s deadline, same as sync-core already uses for the board.
+   * A v2 body (tests, or a server that still answers the old shape) is returned
+   * as the full snapshot. A missing function is not a network failure.
+   */
+  async function readOverview(client, opts) {
     opts = opts || {};
     var delays = opts.delays || [0, 800, 2000];
     var pause = opts.wait || wait;
@@ -71,17 +95,42 @@
     for (var i = 0; i < delays.length; i++) {
       if (delays[i]) await pause(delays[i]);
       try {
-        var query = client.rpc("teacher_class_board");
+        var query = client.rpc("teacher_class_board_overview", {
+          tz_offset_minutes: new Date().getTimezoneOffset(),
+        });
         var res = await (syncCore ? syncCore.request(query, 25000) : query);
+        if (res && res.error) throw res.error;
+        var body = parseRpcBody(res && res.data);
+        if (body && body.snapshot_version === (api.SNAPSHOT_VERSION || "teacher-board-v2")) {
+          return { kind: "full", payload: normalizeClassPayload(body) };
+        }
+        return { kind: "overview", payload: body };
+      } catch (err) {
+        last = err;
+        if (isNotTeacherError(err)) throw deniedError();
+        if (!isRetryableLoadError(err) || i === delays.length - 1) throw err;
+      }
+    }
+    throw last || new Error("读取失败");
+  }
+
+  /** Full snapshot for detail and 一键下载. Does not gate the first paint. */
+  async function readClassPayload(client, opts) {
+    opts = opts || {};
+    var delays = opts.delays || [0, 800, 2000];
+    var pause = opts.wait || wait;
+    var timeout = opts.timeout || 25000;
+    var last = null;
+    for (var i = 0; i < delays.length; i++) {
+      if (delays[i]) await pause(delays[i]);
+      try {
+        var query = client.rpc("teacher_class_board");
+        var res = await (syncCore ? syncCore.request(query, timeout) : query);
         if (res && res.error) throw res.error;
         return normalizeClassPayload(res && res.data);
       } catch (err) {
         last = err;
-        if (isNotTeacherError(err)) {
-          var denied = new Error(api.DENIED_MESSAGE);
-          denied.code = "not_teacher";
-          throw denied;
-        }
+        if (isNotTeacherError(err)) throw deniedError();
         if (!isRetryableLoadError(err) || i === delays.length - 1) throw err;
       }
     }
@@ -92,7 +141,10 @@
   api.isRetryableLoadError = isRetryableLoadError;
   api.boardLoadMessage = boardLoadMessage;
   api.normalizeClassPayload = normalizeClassPayload;
+  api.isMissingOverviewError = isMissingOverviewError;
+  api.readOverview = readOverview;
   api.readClassPayload = readClassPayload;
+  api.loadClass = loadClass;
 
   if (typeof document === "undefined") return;
   if (!document.getElementById("board")) return;
@@ -106,6 +158,14 @@
   var $ = function (id) { return document.getElementById(id); };
   var charts = {};
   var board = null;
+  var fullBoard = null;
+  var fullBoardAt = 0;
+  var detailById = null;
+  var detailEpoch = 0;
+  var fullToken = 0;
+  var fullRunning = false;
+  var downloadQueued = false;
+  var downloadKey = null;
   var selectedId = "";
   var loadEpoch = 0;
   var autoTimer = null, autoUser = null, loadInProgress = false, autoFailures = 0;
@@ -466,8 +526,28 @@
   }
 
   function renderDetail(st) {
+    if (st && st.full && !st.detailReady) st = st.full;
     if (document.body) document.body.classList.toggle("student-open", !!st);
     show("detail", !!st);
+    if (st && st.detailPending) {
+      clearStudentCharts();
+      $("detail-title").textContent = (st.name ? st.name + " · " : "") + (st.email || "学员");
+      var waiting = $("detail-summary");
+      if (waiting) waiting.textContent = "这名学员的明细还在读取。班级概览已经可以看，读完后这里会补上个人曲线和词表。";
+      var waitingNotes = $("detail-data-notes");
+      if (waitingNotes) waitingNotes.textContent = "";
+      var waitingStats = $("detail-stats");
+      if (waitingStats) waitingStats.innerHTML = "";
+      var waitingProgress = $("detail-progress");
+      if (waitingProgress) waitingProgress.textContent = "";
+      var waitingLegend = $("ability-legend");
+      if (waitingLegend) waitingLegend.innerHTML = "";
+      var waitingLists = $("student-inventory");
+      if (waitingLists) waitingLists.innerHTML = "";
+      var waitingLine = $("student-timeline");
+      if (waitingLine) waitingLine.innerHTML = "";
+      return;
+    }
     if (!st) {
       clearStudentCharts();
       var legend = $("ability-legend");
@@ -679,7 +759,38 @@
       : "<li>还没有学习事件</li>";
   }
 
+  function statusLine(data) {
+    if (!data) return "";
+    if (data.detailReady) {
+      return "已核对 " + data.kpis.students + " 个账号 · 隔离与数量校验通过 · 每20秒自动更新 · 数据读取 " + data.dataReadAt;
+    }
+    return "已核对 " + data.kpis.students + " 个账号 · 班级概览已显示 · 每20秒自动更新 · 数据读取 " + data.dataReadAt;
+  }
+
+  function resetDetailCache() {
+    detailEpoch++;
+    fullToken++;
+    fullRunning = false;
+    fullBoard = null;
+    fullBoardAt = 0;
+    detailById = null;
+    downloadQueued = false;
+    downloadKey = null;
+  }
+
   function paint(data) {
+    if (data && data.detailReady) {
+      fullBoard = data;
+      fullBoardAt = Date.now();
+      detailById = Object.create(null);
+      var owned = data.students || [];
+      for (var n = 0; n < owned.length; n++) detailById[owned[n].id] = owned[n];
+    } else if (data && detailById) {
+      var list = data.students || [];
+      for (var j = 0; j < list.length; j++) {
+        if (detailById[list[j].id]) list[j].full = detailById[list[j].id];
+      }
+    }
     board = data;
     renderClassSelect(data);
     renderKpis(data);
@@ -696,13 +807,25 @@
   }
 
   async function loadClass(client, user) {
-    if (!api.isTeacher(user)) {
-      var denied = new Error(api.DENIED_MESSAGE);
-      denied.code = "not_teacher";
-      throw denied;
+    if (!api.isTeacher(user)) throw deniedError();
+    try {
+      var first = await readOverview(client);
+      if (first.kind === "full") {
+        var ready = api.fromSnapshot(first.payload);
+        ready.detailReady = true;
+        ready.note = "";
+        return ready;
+      }
+      var overview = api.fromOverview(first.payload);
+      overview.detailReady = false;
+      overview.note = "";
+      return overview;
+    } catch (err) {
+      if (isNotTeacherError(err) || !isMissingOverviewError(err)) throw err;
     }
     var payload = await readClassPayload(client);
     var data = api.fromSnapshot(payload);
+    data.detailReady = true;
     data.note = "";
     return data;
   }
@@ -737,6 +860,7 @@
   }
 
   function clearPrivateDisplay() {
+    resetDetailCache();
     board = null; selectedId = '';
     Object.keys(charts).forEach(destroyChart);
     ['student-body','detail-summary','detail-data-notes','detail-title','detail-progress','detail-stats','student-inventory','student-timeline'].forEach(function(id){var el=$(id);if(el){el.innerHTML='';el.textContent='';}});
@@ -787,9 +911,48 @@
       await openBoard(client,user);
     } catch (_) { autoFailures++; scheduleAutoRefresh(); }
   }
-  async function openBoard(client, user) {
+  async function ensureFull(client, epoch, force) {
+    if (!client) return;
+    if (fullRunning && !force) return;
+    if (!force && fullBoard && fullBoard.detailReady && Date.now() - fullBoardAt < 45000) return;
+    var token = ++fullToken;
+    fullRunning = true;
+    try {
+      var payload = await readClassPayload(client, { timeout: 90000, delays: [0] });
+      if (token !== fullToken || epoch !== detailEpoch) return;
+      var data = api.fromSnapshot(payload);
+      data.detailReady = true;
+      data.note = "";
+      paint(data);
+      var status = $("cloud-status");
+      if (status) status.textContent = statusLine(data);
+      if (downloadQueued) {
+        var key = downloadKey;
+        downloadQueued = false;
+        downloadKey = null;
+        downloadClass(key);
+      }
+    } catch (err) {
+      if (token !== fullToken || epoch !== detailEpoch) return;
+      if (isNotTeacherError(err)) {
+        showDenied();
+        return;
+      }
+      var el = $("cloud-status");
+      if (el && board && !fullBoard) {
+        var extra = "学员明细稍后自动补全。";
+        if (el.textContent.indexOf(extra) === -1) el.textContent = el.textContent + " · " + extra;
+      }
+    } finally {
+      if (token === fullToken) fullRunning = false;
+    }
+  }
+
+  async function openBoard(client, user, opts) {
+    opts = opts || {};
     if (loadInProgress) return;
     var epoch = ++loadEpoch;
+    if (opts.fresh) detailEpoch++;
     if (!api.isTeacher(user)) {
       showDenied();
       return;
@@ -802,8 +965,9 @@
       var data = await loadClass(client, user);
       if (epoch !== loadEpoch) return;
       autoFailures = 0;
-      $("cloud-status").textContent = data.note || ("已核对 " + data.kpis.students + " 个账号 · 隔离与数量校验通过 · 每20秒自动更新 · 数据读取 " + data.dataReadAt);
       paint(data);
+      $("cloud-status").textContent = data.note || statusLine(data);
+      if (!data.detailReady) ensureFull(client, detailEpoch, !!opts.fresh);
     } catch (err) {
       if (epoch !== loadEpoch) return;
       if (err && err.code === "not_teacher") {
@@ -864,17 +1028,21 @@
 
   function downloadClass(key) {
     var status = $("cloud-status");
-    if (!board) {
-      if (status) status.textContent = "还没有可下载的班级数据。请先刷新。";
+    if (!fullBoard || !fullBoard.detailReady) {
+      downloadQueued = true;
+      downloadKey = key;
+      if (status) status.textContent = "正在准备全班学情，明细读完后会开始下载。";
+      var client = clientOrNull();
+      if (client) ensureFull(client, detailEpoch, true);
       return;
     }
-    var checked = api.auditBoardSnapshot(board, board.sourcePayload, new Date(board.dataReadAt));
+    var checked = api.auditBoardSnapshot(fullBoard, fullBoard.sourcePayload, new Date(fullBoard.dataReadAt));
     if (!checked.ok) {
       if (status) status.textContent = "统计校验未通过，已停止生成报告。请刷新重新核对。";
       return;
     }
     try {
-      var pack = api.classPack(board, key, new Date());
+      var pack = api.classPack(fullBoard, key, new Date());
       if (!pack.count) {
         if (status) status.textContent = "这个班级还没有学员，没有打包。";
         return;
@@ -918,7 +1086,7 @@
     refresh.addEventListener("click", function () {
       var client = clientOrNull();
       if (!client) return;
-      currentUser(client).then(function (user) { return openBoard(client, user); });
+      currentUser(client).then(function (user) { return openBoard(client, user, { fresh: true }); });
     });
   }
   var exportClass = $("btn-export-class");
