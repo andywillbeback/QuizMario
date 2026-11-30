@@ -42,6 +42,7 @@
   var SNAPSHOT_VERSION = "teacher-board-v2";
   var OVERVIEW_VERSION = "teacher-board-overview-v1";
   var CALCULATION_VERSION = "teacher-metrics-2026-11-09.ielts1";
+  var PRACTICE_TOTAL_VERSION = "recorded-practice-v1";
 
   function num(v) {
     var n = Number(v);
@@ -286,6 +287,31 @@
   function dailyAnswers(bucket) {
     if (!bucket || typeof bucket !== "object") return 0;
     return num(bucket.c) + num(bucket.w) + num(bucket.unk);
+  }
+
+  // Saved counters for a mode can describe the same answers. Take the
+  // largest retained count for that mode before combining distinct modes.
+  function recordedPracticeTotal(save, touched) {
+    var ordinary = 0;
+    var spelling = 0;
+    var polysemy = 0;
+    var collocation = 0;
+    function outcomes(bucket) {
+      bucket = asObject(bucket);
+      return num(bucket.correct) + num(bucket.wrong) + num(bucket.unknown);
+    }
+    Object.values(asObject(save.cards)).forEach(function (card) {
+      card = asObject(card);
+      var spell = asObject(card.spelling);
+      ordinary += outcomes(card);
+      spelling += Math.max(outcomes(spell), outcomes(spell.typed) + outcomes(spell.mc));
+      polysemy += outcomes(card.polysemy);
+      collocation += outcomes(card.collocationEvidence);
+    });
+    var daily = sum(Object.values(asObject(save.daily)).map(dailyAnswers));
+    var total = Math.max(daily, ordinary, practiceBucket(save, "hint").n, practiceBucket(save, "meaning").n)
+      + Math.max(spelling, practiceBucket(save, "spelling").n) + polysemy + collocation;
+    return total || (touched ? null : 0);
   }
 
   function round1(value) {
@@ -1309,7 +1335,7 @@
   }
 
   function classCsv(board) {
-    var headers = ["姓名", "邮箱", "班级", "词库", "已练词条卡", "进度指数", "认词", "搭配", "产出", "巩固", "近7日答题", "近7日学习分钟", "待复习数量", "今日到期", "逾期词数", "学习中", "已巩固", "薄弱词", "更新"];
+    var headers = ["姓名", "邮箱", "班级", "词库", "已练词条卡", "总练习量（次）", "进度指数", "认词", "搭配", "产出", "巩固", "近7日答题", "近7日学习分钟", "待复习数量", "今日到期", "逾期词数", "学习中", "已巩固", "薄弱词", "更新"];
     var lines = [headers.join(",")];
     var students = (board && board.students) || [];
     for (var i = 0; i < students.length; i++) {
@@ -1323,6 +1349,7 @@
         st.cls || "",
         st.trackLabel || "",
         st.touched,
+        st.practiceTotal,
         st.mastery == null ? "" : st.mastery,
         scoreCell(axes.recognition),
         scoreCell(axes.collocation),
@@ -1445,6 +1472,7 @@
       "</style></head><body><h1>" + escHtml(name) + "的学情</h1><p class=\"muted\">账号 " +
       escHtml(st.email || "—") + (st.cls ? " · 班级 " + escHtml(st.cls) : "") + " · 词库 " +
       escHtml(st.trackLabel || "—") + " · 待复习数量 " + reviewDueCount(st.forget) +
+      " · 总练习量 " + (st.practiceTotal == null ? "—" : st.practiceTotal + " 次") +
       " · 报告生成 " + escHtml(generated || "") + "</p><p class=\"muted\">" +
       escHtml(reportDataNotes(st)) + "</p><h2>简短评价</h2><p class=\"summary\">" +
       escHtml(st.summary || "") + "</p><div class=\"charts\"><section class=\"chart\"><h2>学情雷达</h2><p class=\"muted\">认词、搭配、产出、巩固。样本少于 " +
@@ -1472,6 +1500,7 @@
   function reportDataNotes(st) {
     st = st || {};
     var notes = ["统计范围：全部词库累计存档及当前加载的事件。已接触按词条卡计数，同词在不同组或词库可能分别计数。"];
+    if (st.practiceTotal != null) notes.push("总练习量累计云存档里的答题次数，含拼写、搭配关卡和多义词练习。");
     if (st.trackContext) notes.push("存档中选中的词库：" + st.trackContext.selectedLabel + "（选择本身不证明已经练习）。");
     if (st.trackContext && st.trackContext.breakdown && st.trackContext.breakdown.length) notes.push("词库分布：" + st.trackContext.breakdown.map(function (b) {return b.label + " " + b.cards + " 张卡，待复习 " + b.due + " 张";}).join("；") + "。");
     if (st.sourceUpdatedAt) notes.push("存档更新时间：" + formatWhen(st.sourceUpdatedAt) + "。");
@@ -1981,6 +2010,7 @@
       trackLabel: trackContext.label,
       trackContext: trackContext,
       touched: touched,
+      practiceTotal: recordedPracticeTotal(save, touched),
       learned: learned,
       mastery: mastery,
       streak: num(save.streak),
@@ -2055,7 +2085,7 @@
     var progress = (payload && payload.progress) || [];
     var events = (payload && payload.events) || [];
     var students = (board && board.students) || [];
-    var fields = ["touched","learned","mastery","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
+    var fields = ["touched","practiceTotal","learned","mastery","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
     progress.forEach(function (source) {
       var row = students.filter(function (s) {return s.id === source.user_id;})[0];
       if (!row) {errors.push("missing-student");return;}
@@ -2158,6 +2188,7 @@
       ensure(pid);
       saves[pid].save = asObject(row.save);
       saves[pid].updatedAt = row.updated_at || saves[pid].save.updatedAt || "";
+      saves[pid].hasProgress = true;
     }
     for (var e = 0; e < events.length; e++) {
       var ev = events[e] || {};
@@ -2183,6 +2214,7 @@
         cls: snap.row.cls || "",
         track_label: snap.row.trackLabel || "待核对",
         touched: snap.row.touched,
+        practice_total: pack.hasProgress ? snap.row.practiceTotal : null,
         credit: creditSum(pack.save.cards),
         mastery_bins: snap.masteryBins,
         forget: { due: num(fq.due), overdue: num(fq.overdue), learning: num(fq.learning), solid: num(fq.solid) },
@@ -2199,10 +2231,12 @@
     return {
       snapshot_version: OVERVIEW_VERSION,
       calculation_version: CALCULATION_VERSION,
+      practice_total_version: PRACTICE_TOTAL_VERSION,
       generated_at: when.toISOString(),
       event_since: "",
       days: window7.labels.slice(),
-      source_counts: { progress: progressRows.length, cards: cards, events: events.length },
+      source_counts: { progress: progressRows.length, cards: cards, events: events.length,
+        practice_total: sum(students.map(function (student) {return student.practice_total;})) },
       students: students,
     };
   }
@@ -2252,6 +2286,8 @@
     var modeMap = Object.create(null);
     var forgetTotals = emptyForget();
     var touchedSum = 0;
+    var practiceSum = 0;
+    var hasPracticeTotals = payload.practice_total_version === PRACTICE_TOTAL_VERSION;
     var i;
     for (i = 0; i < incoming.length; i++) {
       var src = incoming[i] || {};
@@ -2269,6 +2305,11 @@
       for (var b = 0; b < bins.length; b++) binSum += num(bins[b]);
       if (binSum !== touched) throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
       touchedSum += touched;
+      var practiceTotal = hasPracticeTotals ? src.practice_total : null;
+      if (practiceTotal !== null && (!Number.isSafeInteger(practiceTotal) || practiceTotal < 0)) {
+        throw new Error("总练习量校验未通过，请刷新。");
+      }
+      practiceSum += practiceTotal || 0;
       var save = { daily: asObject(src.daily), studyDaily: asObject(src.study_daily) };
       var studied = studyMinuteSeries(save, sessionEventsFromMap(src.session_end_ms), when);
       for (var m = 0; m < studied.minutes.length && m < duration.length; m++) {
@@ -2303,6 +2344,7 @@
         cls: src.cls || "",
         trackLabel: src.track_label || "待核对",
         touched: touched,
+        practiceTotal: practiceTotal,
         mastery: mastery,
         active7: answers > 0 || studied.total > 0 || !!src.event_active,
         updatedAt: src.updated_at ? formatWhen(src.updated_at) : "",
@@ -2316,6 +2358,9 @@
       });
     }
     var counts = payload.source_counts || {};
+    if (hasPracticeTotals && practiceSum !== counts.practice_total) {
+      throw new Error("总练习量校验未通过，请刷新。");
+    }
     if (counts.cards != null && num(counts.cards) !== touchedSum) {
       throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
     }
