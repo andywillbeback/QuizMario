@@ -40,6 +40,7 @@
   var MASTERY_LABELS = ["0", "0.5", "1", "2", "3"];
   var DENIED_MESSAGE = "这个账号不是教师，不能打开班级看板。授权只认 app_metadata 里的 role=teacher，不认 user_metadata。";
   var SNAPSHOT_VERSION = "teacher-board-v2";
+  var OVERVIEW_VERSION = "teacher-board-overview-v1";
   var CALCULATION_VERSION = "teacher-metrics-2026-11-09.ielts1";
 
   function num(v) {
@@ -2072,6 +2073,288 @@
     return {ok:errors.length === 0,errors:errors,calculationVersion:CALCULATION_VERSION,snapshotVersion:payload && payload.snapshot_version};
   }
 
+  function sessionEndMap(events) {
+    var map = Object.create(null);
+    var list = events || [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (!ev || ev.event_type !== "session.end") continue;
+      var day = dayKey(ev.created_at);
+      if (!day) continue;
+      var payload = asObject(ev.payload);
+      var ms = num(payload.duration_ms);
+      if (!ms && payload.duration_sec) ms = num(payload.duration_sec) * 1000;
+      if (ms > 0) map[day] = (map[day] || 0) + ms;
+    }
+    return map;
+  }
+
+  function eventActiveOf(events, now) {
+    var window7 = dayWindow(now, 7);
+    var list = events || [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      var slot = window7.index[dayKey(ev && ev.created_at)];
+      if (slot == null) continue;
+      var type = ev && ev.event_type;
+      if (PRACTICE_TYPES[type] || isSessionEvent(type)) return true;
+    }
+    return false;
+  }
+
+  function creditSum(cards) {
+    var obj = asObject(cards);
+    var keys = Object.keys(obj);
+    var credit = 0;
+    for (var i = 0; i < keys.length; i++) credit += cardCredit(obj[keys[i]]);
+    return credit;
+  }
+
+  function weakParts(map, studentId) {
+    var out = [];
+    var words = Object.keys(map || {});
+    for (var i = 0; i < words.length; i++) {
+      var row = map[words[i]];
+      var own = row && row.students && row.students[studentId];
+      if (!own || weakScore(own) <= 0) continue;
+      out.push({
+        word: row.word,
+        wrong: num(own.wrong),
+        events: num(own.events),
+        book: num(own.book),
+        gloss: own.gloss || "",
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Facts for teacher_class_board_overview. Same learner rules as buildBoard.
+   * The SQL function returns this shape for the live class; this builder is the
+   * contract those rows have to match.
+   */
+  function overviewFacts(progressRows, events, directory, now) {
+    progressRows = progressRows || [];
+    events = events || [];
+    directory = directory || [];
+    var when = now instanceof Date ? new Date(now.getTime()) : new Date(now || Date.now());
+    if (isNaN(when.getTime())) when = new Date();
+    var window7 = dayWindow(when, 7);
+    var maskedById = Object.create(null);
+    for (var d = 0; d < directory.length; d++) {
+      if (directory[d] && directory[d].user_id) maskedById[directory[d].user_id] = directory[d].masked_email;
+    }
+    var saves = Object.create(null);
+    var order = [];
+    function ensure(id) {
+      if (!id || saves[id]) return;
+      saves[id] = { id: id, save: {}, updatedAt: "", events: [] };
+      order.push(id);
+    }
+    for (var p = 0; p < progressRows.length; p++) {
+      var row = progressRows[p] || {};
+      var pid = String(row.user_id || "");
+      if (!pid) continue;
+      ensure(pid);
+      saves[pid].save = asObject(row.save);
+      saves[pid].updatedAt = row.updated_at || saves[pid].save.updatedAt || "";
+    }
+    for (var e = 0; e < events.length; e++) {
+      var ev = events[e] || {};
+      var lid = eventLearner(ev);
+      if (!lid) continue;
+      ensure(lid);
+      saves[lid].events.push(ev);
+    }
+    var weakMap = Object.create(null);
+    var students = [];
+    var cards = 0;
+    for (var s = 0; s < order.length; s++) {
+      var id = order[s];
+      var pack = saves[id];
+      var snap = learnerSnapshot(id, pack.save, pack.events, pack.updatedAt, learnerLabel(id, maskedById[id]), when, weakMap);
+      var fq = snap.forgetRaw || emptyForget();
+      cards += snap.row.touched;
+      students.push({
+        id: id,
+        updated_at: pack.updatedAt || "",
+        email: snap.row.email || "",
+        name: snap.row.name || "",
+        cls: snap.row.cls || "",
+        track_label: snap.row.trackLabel || "待核对",
+        touched: snap.row.touched,
+        credit: creditSum(pack.save.cards),
+        mastery_bins: snap.masteryBins,
+        forget: { due: num(fq.due), overdue: num(fq.overdue), learning: num(fq.learning), solid: num(fq.solid) },
+        event7: snap.event7,
+        event_active: eventActiveOf(pack.events, when),
+        modes: snap.modeCounts,
+        weak: null,
+        daily: asObject(pack.save.daily),
+        study_daily: asObject(pack.save.studyDaily),
+        session_end_ms: sessionEndMap(pack.events),
+      });
+    }
+    for (var w = 0; w < students.length; w++) students[w].weak = weakParts(weakMap, students[w].id);
+    return {
+      snapshot_version: OVERVIEW_VERSION,
+      calculation_version: CALCULATION_VERSION,
+      generated_at: when.toISOString(),
+      event_since: "",
+      days: window7.labels.slice(),
+      source_counts: { progress: progressRows.length, cards: cards, events: events.length },
+      students: students,
+    };
+  }
+
+  function sessionEventsFromMap(map) {
+    var out = [];
+    var keys = Object.keys(map || {});
+    for (var i = 0; i < keys.length; i++) {
+      var ms = num(map[keys[i]]);
+      if (ms > 0) out.push({ event_type: "session.end", created_at: keys[i] + "T12:00:00", payload: { duration_ms: ms } });
+    }
+    return out;
+  }
+
+  function rosterEmail(id, raw) {
+    raw = raw == null ? "" : String(raw);
+    if (raw.indexOf("@") >= 0) return maskEmail(raw);
+    if (raw) return raw;
+    return learnerLabel(id, "");
+  }
+
+  /** Class overview only. Per-student detail and the parent pack wait for the full snapshot. */
+  function fromOverview(payload) {
+    if (!payload || payload.snapshot_version !== OVERVIEW_VERSION) {
+      throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+    }
+    if (payload.calculation_version && payload.calculation_version !== CALCULATION_VERSION) {
+      throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+    }
+    if (!payload.generated_at || !isFinite(Date.parse(payload.generated_at))) {
+      throw new Error("统计快照缺少可核对的读取时间。");
+    }
+    var when = new Date(payload.generated_at);
+    var window7 = dayWindow(when, 7);
+    var days = Array.isArray(payload.days) ? payload.days : [];
+    if (days.length !== window7.labels.length || days.join("|") !== window7.labels.join("|")) {
+      throw new Error("概览日期和这台设备的本地日期对不上，已停止显示。请刷新。");
+    }
+    var incoming = Array.isArray(payload.students) ? payload.students : null;
+    if (!incoming) throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+    var seen = Object.create(null);
+    var weakMap = Object.create(null);
+    var rows = [];
+    var duration = [0, 0, 0, 0, 0, 0, 0];
+    var masteryCounts = [0, 0, 0, 0, 0];
+    var activity = [0, 0, 0, 0, 0, 0, 0];
+    var modeMap = Object.create(null);
+    var forgetTotals = emptyForget();
+    var touchedSum = 0;
+    var i;
+    for (i = 0; i < incoming.length; i++) {
+      var src = incoming[i] || {};
+      var id = String(src.id || "");
+      if (!id || seen[id]) throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+      seen[id] = true;
+      var bins = Array.isArray(src.mastery_bins) ? src.mastery_bins : null;
+      var event7 = Array.isArray(src.event7) ? src.event7 : null;
+      var forget = src.forget || {};
+      if (!bins || bins.length !== 5 || !event7 || event7.length !== 7) {
+        throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+      }
+      var touched = num(src.touched);
+      var binSum = 0;
+      for (var b = 0; b < bins.length; b++) binSum += num(bins[b]);
+      if (binSum !== touched) throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+      touchedSum += touched;
+      var save = { daily: asObject(src.daily), studyDaily: asObject(src.study_daily) };
+      var studied = studyMinuteSeries(save, sessionEventsFromMap(src.session_end_ms), when);
+      for (var m = 0; m < studied.minutes.length && m < duration.length; m++) {
+        duration[m] = round1(duration[m] + studied.minutes[m]);
+      }
+      var answers = 0;
+      for (var di = 0; di < window7.labels.length; di++) answers += dailyAnswers(save.daily[window7.labels[di]]);
+      var mastery = touched ? Math.round((num(src.credit) / touched) * 100) : null;
+      var parts = Array.isArray(src.weak) ? src.weak : [];
+      for (var wi = 0; wi < parts.length; wi++) {
+        var part = parts[wi] || {};
+        touchWeak(weakMap, part.word, id, {
+          wrong: num(part.wrong),
+          events: num(part.events),
+          book: num(part.book),
+          gloss: part.gloss || "",
+        });
+      }
+      var modes = asObject(src.modes);
+      var modeNames = Object.keys(modes);
+      for (var mn = 0; mn < modeNames.length; mn++) modeMap[modeNames[mn]] = (modeMap[modeNames[mn]] || 0) + num(modes[modeNames[mn]]);
+      for (var bi = 0; bi < bins.length; bi++) masteryCounts[bi] += num(bins[bi]);
+      for (var ai = 0; ai < event7.length; ai++) activity[ai] += num(event7[ai]);
+      forgetTotals.due += num(forget.due);
+      forgetTotals.overdue += num(forget.overdue);
+      forgetTotals.learning += num(forget.learning);
+      forgetTotals.solid += num(forget.solid);
+      rows.push({
+        id: id,
+        email: rosterEmail(id, src.email),
+        name: src.name || "",
+        cls: src.cls || "",
+        trackLabel: src.track_label || "待核对",
+        touched: touched,
+        mastery: mastery,
+        active7: answers > 0 || studied.total > 0 || !!src.event_active,
+        updatedAt: src.updated_at ? formatWhen(src.updated_at) : "",
+        forget: {
+          due: num(forget.due),
+          overdue: num(forget.overdue),
+          learning: num(forget.learning),
+          solid: num(forget.solid),
+        },
+        detailPending: true,
+      });
+    }
+    var counts = payload.source_counts || {};
+    if (counts.cards != null && num(counts.cards) !== touchedSum) {
+      throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
+    }
+    var masteryValues = [];
+    var active7 = 0;
+    for (i = 0; i < rows.length; i++) {
+      rows[i].weakCount = weakList(weakMap, rows[i].id).length;
+      if (rows[i].mastery != null) masteryValues.push(rows[i].mastery);
+      if (rows[i].active7) active7++;
+    }
+    rows.sort(function (a, b) {
+      var am = a.mastery == null ? -1 : a.mastery;
+      var bm = b.mastery == null ? -1 : b.mastery;
+      if (bm !== am) return bm - am;
+      if (b.touched !== a.touched) return b.touched - a.touched;
+      return a.email < b.email ? -1 : a.email > b.email ? 1 : 0;
+    });
+    var classWeak = weakList(weakMap);
+    var modeLabels = Object.keys(modeMap);
+    modeLabels.sort(function (a, b) { return modeMap[b] - modeMap[a] || (a < b ? -1 : 1); });
+    var avg = masteryValues.length
+      ? Math.round(masteryValues.reduce(function (a, b) { return a + b; }, 0) / masteryValues.length)
+      : null;
+    return {
+      empty: rows.length === 0,
+      overview: true,
+      students: rows,
+      groups: groupStudents(rows),
+      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length },
+      mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
+      activity: { labels: window7.labels.map(shortDay), counts: activity },
+      duration: { labels: window7.labels.map(shortDay), counts: duration },
+      forget: forgetSeries(forgetTotals),
+      modes: { labels: modeLabels, counts: modeLabels.map(function (label) { return modeMap[label]; }) },
+      weak: classWeak.slice(0, 10),
+      dataReadAt: payload.generated_at,
+    };
+  }
+
   function fromSnapshot(payload) {
     if (!payload || !payload.generated_at || !isFinite(Date.parse(payload.generated_at))) throw new Error("统计快照缺少可核对的读取时间。");
     var when = new Date(payload.generated_at);
@@ -2322,6 +2605,10 @@
     practiceTrackContext: practiceTrackContext,
     auditBoardSnapshot: auditBoardSnapshot,
     fromSnapshot: fromSnapshot,
+    overviewFacts: overviewFacts,
+    fromOverview: fromOverview,
+    SNAPSHOT_VERSION: SNAPSHOT_VERSION,
+    OVERVIEW_VERSION: OVERVIEW_VERSION,
     CALCULATION_VERSION: CALCULATION_VERSION,
     answerModeMix: answerModeMix,
     studentModeMix: studentModeMix,
