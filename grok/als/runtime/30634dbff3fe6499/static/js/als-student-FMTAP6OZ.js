@@ -1,0 +1,1 @@
+import{$ as a}from"./als-student-XE6K2YAQ.js";import{a as s}from"./als-student-WTUXHRRC.js";import{d as n}from"./als-student-INF4B6A7.js";var m=n(s(),1);function d(r,f,t){let o=a(e=>{t&&!e.defaultPrevented&&t(f)});(0,m.useEffect)(()=>{let e=r?.current?.form;return e?.addEventListener("reset",o),()=>{e?.removeEventListener("reset",o)}},[r])}export{d as a};

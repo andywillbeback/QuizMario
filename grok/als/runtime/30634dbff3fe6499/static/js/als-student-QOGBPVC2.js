@@ -1,0 +1,1 @@
+import{f as t}from"./als-student-YM4OAQME.js";var n={[t.ButtonLikeIconPosition.LEFT]:"left",[t.ButtonLikeIconPosition.RIGHT]:"right"};function e(o){return n[o??t.ButtonLikeIconPosition.LEFT]}export{e as a};

@@ -1,0 +1,1 @@
+import{N as e,b as n,g as p,y as c}from"./als-student-VOG6NUVD.js";var l=n?n.isConcatSpreadable:void 0;function d(r){return p(r)||c(r)||!!(l&&r&&r[l])}function g(r,t,i,f,o){var m=-1,v=r.length;for(i||=d,o||=[];++m<v;){var a=r[m];t>0&&i(a)?t>1?g(a,t-1,i,f,o):e(o,a):f||(o[o.length]=a)}return o}export{g as a};

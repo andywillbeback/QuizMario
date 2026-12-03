@@ -1,0 +1,4 @@
+Streamlit 1.64.0 client, Copyright Snowflake Inc.
+https://github.com/streamlit/streamlit/tree/1.64.0
+Distributed under the Apache License, Version 2.0.
+The client assets were rebundled for ALS and adjusted for split-origin delivery.
