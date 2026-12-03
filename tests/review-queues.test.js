@@ -284,6 +284,14 @@ console.log("review-queues ok");
   assert.deepStrictEqual(rq.alsReviewNominations([original, correction], 'owner'), []);
   assert.deepStrictEqual(rq.alsReviewNominations([original], 'other'), []);
   assert.deepStrictEqual(rq.alsReviewNominations([original], 'owner'), [original]);
+  const recognition = { ...original, payload: { ...original.payload, stage: 'Recognize', vocab_error_type: 'vocab_sense' } };
+  const repair = { ...original, payload: { ...original.payload, stage: 'Repair', vocab_error_type: 'vocab_form' } };
+  const wrongKind = { ...recognition, payload: { ...recognition.payload, vocab_error_type: 'vocab_form' } };
+  const grammarOnly = { ...repair, payload: { ...repair.payload, vocab_error_type: undefined } };
+  assert.deepStrictEqual(rq.alsReviewNominations([recognition], 'owner'), [recognition]);
+  assert.deepStrictEqual(rq.alsReviewNominations([repair], 'owner'), [repair]);
+  assert.deepStrictEqual(rq.alsReviewNominations([wrongKind], 'owner'), []);
+  assert.deepStrictEqual(rq.alsReviewNominations([grammarOnly], 'owner'), []);
   const card = { track: 'gaokao', key: 'gaokao|0::take part in', word: 'take part in',
     sense: 'take part in', meaning_zh: '参加' };
   assert.ok(rq.alsReviewMatches(original, card));

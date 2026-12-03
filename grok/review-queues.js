@@ -157,7 +157,9 @@
     return [...latest.values()].filter(row => {
       const p = row.payload;
       return p.lexical_review && p.status === "verified" && p.passed === false &&
-        ["Rebuild", "Vary", "Transfer"].includes(p.stage) &&
+        (["Rebuild", "Vary", "Transfer"].includes(p.stage) ||
+          (p.stage === "Recognize" && p.vocab_error_type === "vocab_sense") ||
+          (p.stage === "Repair" && ["vocab_sense", "vocab_form"].includes(p.vocab_error_type))) &&
         typeof p.review_gloss_zh === "string" && p.review_gloss_zh.trim() &&
         Number.isFinite(Date.parse(row.created_at));
     });
