@@ -8,6 +8,21 @@ const le = require("../learner-events");
 const UID = "11111111-1111-4111-8111-111111111111";
 const NOW = "2026-10-21T06:00:00.000Z";
 
+{
+  const live = require("../grok/learner-events");
+  const id = "10000000-0000-4000-8000-000000000099";
+  const base = { event_type: live.TYPES.CORRECT, evidence_kind: "mc_production",
+    independent: true, task_direction: "form", als_review_event_id: id };
+  const completion = live.publicEvent(live.buildEvent(base, NOW));
+  assert.equal(completion.payload.als_review_event_id, id);
+  assert.equal(completion.payload.first_try, true);
+  assert.equal(completion.payload.hint_exposed, false);
+  for (const invalid of [{independent: false}, {evidence_kind: "typed_spelling"},
+    {event_type: live.TYPES.WRONG}, {als_review_event_id: "invalid"}]) {
+    assert.equal(live.buildEvent({...base, ...invalid}, NOW).payload.als_review_event_id, undefined);
+  }
+}
+
 function wrong(extra) {
   return le.buildEvent(Object.assign({
     event_type: le.TYPES.WRONG,

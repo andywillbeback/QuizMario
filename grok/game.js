@@ -2335,7 +2335,7 @@
     }
     if (kind === "correct") {
       pendingAttempt = opts;
-      emitLearnerAnswer(true, currentCard, "", "correct");
+      emitLearnerAnswer(true, currentCard, "", "correct", opts);
       // Hype first; SRS waits for Good / Easy
       save.streak += 1;
       killStreak += 1;
@@ -2531,7 +2531,7 @@
       bookNote = res.graduated
         ? '<div class="fb-meta">连续答对三次后移出今日任务，待观察；记录保留</div>'
         : '<div class="fb-meta">连续答对 ' + res.streak + "/3</div>";
-    } else if (sessionKind === "must" && currentCard) {
+    } else if (sessionKind === "must" && (RQ.needsMustStreak(currentCard) || !opts.firstTry || opts.hintSeen)) {
       const held = RQ.noteMustDayCorrect(save.mustDayHold, currentCard.key, todayKey());
       save.mustDayHold = held.hold;
       bookNote = held.held
@@ -4299,7 +4299,7 @@
     return window.QuizMarioLearnerEvents || null;
   }
 
-  function emitLearnerAnswer(correct, card, chosen, outcome) {
+  function emitLearnerAnswer(correct, card, chosen, outcome, attempt) {
     const LE = learnerEvents();
     if (!LE || !card || typeof LE.record !== "function") return;
     const kind = outcome || (correct ? "correct" : "wrong");
@@ -4317,6 +4317,11 @@
     if (mode.typed) {
       const prog = card && card.key ? getProg(card.key) : null;
       input.independent = !!(prog && Practice.isIndependentSpelling && Practice.isIndependentSpelling(prog.spelling));
+    }
+    if (correct && sessionKind === "must" && mode.evidence_kind === "mc_production" &&
+        card.fromAls && card.alsReviewEventId && attempt?.firstTry && !attempt.hintSeen) {
+      input.als_review_event_id = card.alsReviewEventId;
+      input.independent = true;
     }
     input.task_direction = sessionDirection;
     if (kind === "wrong" && chosen) input.answer = chosen;
@@ -4554,7 +4559,7 @@
       const { key, level, word } = candidates[0];
       const at = Date.parse(row.created_at);
       if ((save.cards[key]?.alsReviewThrough || 0) >= at) continue;
-      result.push({ ...enrichItem(word, level, 0), alsReviewAt: at });
+      result.push({ ...enrichItem(word, level, 0), alsReviewAt: at, alsReviewEventId: row.event_id });
     }
     return result;
   }
@@ -4606,6 +4611,9 @@
       const row = ensureWrongBook()[RQ.lemmaKey(currentTrack, currentCard.word)];
       next = ((row && row.streak) || 0) + 1;
     } else {
+      if (!RQ.needsMustStreak(currentCard)) {
+        return '<div class="fb-meta">确认本次复习后，移除这条 ALS 建议。</div>';
+      }
       const hold = RQ.normalizeMustDayHold(save.mustDayHold);
       const row = hold[currentCard.key];
       const same = row && row.day === todayKey() && !row.held;

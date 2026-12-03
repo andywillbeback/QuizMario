@@ -271,11 +271,18 @@ console.log("review-queues ok");
 {
   const rq = require('../grok/review-queues');
   const queue = rq.mergePracticeQueue([{ key: 'due' }], [{ key: 'wrong' }, { key: 'due' }], [
-    { key: 'due', alsReviewAt: 10 }, { key: 'lexical', alsReviewAt: 20 }, { key: 'lexical', alsReviewAt: 30 },
+    { key: 'due', alsReviewAt: 10, alsReviewEventId: 'same-as-due' },
+    { key: 'lexical', alsReviewAt: 30, alsReviewEventId: 'newer' },
+    { key: 'lexical', alsReviewAt: 20, alsReviewEventId: 'older' },
   ]);
   assert.deepStrictEqual(queue.map(item => item.key), ['due', 'wrong', 'lexical']);
   assert.ok(queue[0].fromDue && queue[0].fromWrong && queue[0].fromAls);
   assert.strictEqual(queue[2].alsReviewAt, 30);
+  assert.strictEqual(queue[0].alsReviewEventId, 'same-as-due');
+  assert.strictEqual(queue[2].alsReviewEventId, 'newer');
+  assert.strictEqual(rq.needsMustStreak(queue[0]), true);
+  assert.strictEqual(rq.needsMustStreak(queue[1]), true);
+  assert.strictEqual(rq.needsMustStreak(queue[2]), false);
   const at = '2026-11-25T00:00:00Z';
   const original = { user_id: 'owner', learner_id: 'owner', created_at: at, headword: 'take part in',
     payload: { attempt_id: 'one', revision: 0, lexical_review: true, status: 'verified', passed: false,

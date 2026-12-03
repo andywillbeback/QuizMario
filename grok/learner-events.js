@@ -121,6 +121,14 @@
     if (gloss) payload.gloss_zh = gloss;
     if (type === TYPES.DUE) payload.due_at = normalizeIso(input.due_at) || dueAtIso(input.due_ms != null ? input.due_ms : input.dueAt) || created;
     if (type === TYPES.WRONG && input.answer) payload.answer = String(input.answer).trim();
+    if (type === TYPES.CORRECT && input.independent === true && input.evidence_kind === "mc_production" &&
+        typeof input.als_review_event_id === "string" &&
+        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(input.als_review_event_id)) {
+      payload.als_review_event_id = input.als_review_event_id;
+      payload.first_try = true;
+      payload.hint_exposed = false;
+      payload.answer_exposed = false;
+    }
     if (input.outcome && type !== TYPES.DUE && type !== TYPES.SESSION_START && type !== TYPES.SESSION_END) {
       payload.outcome = String(input.outcome);
     }

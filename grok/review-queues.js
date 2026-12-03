@@ -86,6 +86,10 @@
     return "";
   }
 
+  function needsMustStreak(item) {
+    return !!(item && (!item.fromAls || item.fromDue || item.fromWrong || item.fromContinuing));
+  }
+
   function copyItem(item) {
     var copy = {};
     var keys = Object.keys(item);
@@ -137,7 +141,10 @@
       }
       const queued = out[indexById[id]];
       queued.fromAls = true;
-      queued.alsReviewAt = Math.max(queued.alsReviewAt || 0, item.alsReviewAt);
+      if (item.alsReviewAt >= (queued.alsReviewAt || 0)) {
+        queued.alsReviewAt = item.alsReviewAt;
+        queued.alsReviewEventId = item.alsReviewEventId;
+      }
     }
     return out;
   }
@@ -648,6 +655,7 @@
     continueTarget: continueTarget,
     itemId: itemId,
     mergePracticeQueue: mergePracticeQueue,
+    needsMustStreak: needsMustStreak,
     alsReviewNominations: alsReviewNominations,
     alsReviewMatches: alsReviewMatches,
     combinedCount: combinedCount,
