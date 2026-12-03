@@ -23,6 +23,14 @@ const game = read("grok/game.js");
 const login = read("grok/login.html");
 
 assert.ok(index.includes('id="stats-panel"') && index.includes("我的学习数据"));
+assert.ok(index.includes("study-metrics.js?v=20261130-practice-today1"));
+assert.ok(index.includes("game.js?v=20261130-practice-today1"));
+assert.ok(game.includes("今日练习次数"));
+assert.ok(game.includes("practiceTodayCount"));
+assert.ok(game.includes("quizmario:sync-state"), "the home count refreshes when this account's events sync");
+assert.ok(game.includes("stats-panel") || game.includes("stats-body"));
+assert.ok(!game.includes("teacher_class_board"), "the student home does not read the teacher board");
+assert.ok(!game.includes("今日练习量"), "the student label stays 今日练习次数");
 assert.ok(index.indexOf('src="study-metrics.js') < index.indexOf('src="own-study.js'));
 assert.ok(index.indexOf('src="own-study.js') < index.indexOf('src="game.js'));
 assert.ok(!index.includes('src="teacher.js'), "student home does not load the teacher board");
@@ -43,6 +51,25 @@ const kill = game.slice(killAt, shutAt);
 assert.ok(!kill.includes("QMStudy") && !kill.includes("own-study") && !kill.includes("studyDaily"));
 
 const now = new Date(2026, 9, 24, 12, 0, 0);
+const yesterday = new Date(now);
+yesterday.setDate(yesterday.getDate() - 1);
+const ownEvents = [
+  { event_id: "a1", learner_id: "me", user_id: "me", event_type: "vocab.answer_correct", created_at: now.toISOString() },
+  { event_id: "a1", learner_id: "me", user_id: "me", event_type: "vocab.answer_correct", created_at: now.toISOString() },
+  { event_id: "a2", learner_id: "me", user_id: "me", event_type: "vocab.answer_wrong", created_at: now.toISOString() },
+  { event_id: "a3", learner_id: "me", user_id: "me", event_type: "vocab.answer_unknown", created_at: now.toISOString() },
+  { event_id: "book", learner_id: "me", user_id: "me", event_type: "vocab.wrong_book_add", created_at: now.toISOString() },
+  { event_id: "due", learner_id: "me", user_id: "me", event_type: "vocab.due_review", created_at: now.toISOString() },
+  { event_id: "old", learner_id: "me", user_id: "me", event_type: "vocab.answer_correct", created_at: yesterday.toISOString() },
+  { event_id: "them", learner_id: "other", user_id: "other", event_type: "vocab.answer_correct", created_at: now.toISOString() },
+];
+assert.strictEqual(api.practiceTodayCount(ownEvents, now, "me"), 3);
+assert.strictEqual(api.practiceTodayCount(ownEvents, now, "other"), 1);
+assert.strictEqual(api.practiceTodayCount(ownEvents, now, "me"), api.practiceTodayCount(
+  ownEvents.filter(function (ev) { return ev.learner_id === "me"; }),
+  now
+));
+assert.strictEqual(global.QMStudy.practiceTodayCount, api.practiceTodayCount);
 
 const empty = api.buildPersonal({}, [], now);
 assert.strictEqual(empty.inventory.practiced.length, 0);

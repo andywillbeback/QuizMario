@@ -43,6 +43,8 @@
   var OVERVIEW_VERSION = "teacher-board-overview-v1";
   var CALCULATION_VERSION = "teacher-metrics-2026-11-09.ielts1";
   var PRACTICE_TOTAL_VERSION = "recorded-practice-v1";
+  /** Today's answer events. Same set the teacher KPI and the student home count. */
+  var PRACTICE_TODAY_VERSION = "recorded-answer-events-v1";
 
   function num(v) {
     var n = Number(v);
@@ -63,6 +65,39 @@
     var m = d.getMonth() + 1;
     var day = d.getDate();
     return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  /**
+   * 今日练习量 / 今日练习次数.
+   * One count per recorded answer event (vocab.answer_correct, vocab.answer_wrong,
+   * vocab.answer_unknown) whose created_at falls on the local calendar day of now.
+   * dayKey uses the device timezone, the same clock the overview RPC sends as
+   * tz_offset_minutes. A repeated event_id counts once.
+   * Not counted: wrong-book marks, due signals, notebook adds, session start/end,
+   * save.daily buckets, or the progress index.
+   * Pass learnerId to keep another learner's events out. Omit it only when the
+   * list is already that one learner's events.
+   */
+  function practiceTodayCount(events, now, learnerId) {
+    var today = dayKey(now || new Date());
+    if (!today) return 0;
+    var want = learnerId == null || learnerId === "" ? "" : String(learnerId);
+    var list = events || [];
+    var seen = Object.create(null);
+    var n = 0;
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (!answerOutcome(ev)) continue;
+      if (want && eventLearner(ev) !== want) continue;
+      if (dayKey(ev && ev.created_at) !== today) continue;
+      var id = ev && ev.event_id ? String(ev.event_id) : "";
+      if (id) {
+        if (seen[id]) continue;
+        seen[id] = true;
+      }
+      n++;
+    }
+    return n;
   }
 
   function dayWindow(now, n) {
@@ -2215,6 +2250,7 @@
         track_label: snap.row.trackLabel || "待核对",
         touched: snap.row.touched,
         practice_total: pack.hasProgress ? snap.row.practiceTotal : null,
+        practice_today: practiceTodayCount(pack.events, when),
         credit: creditSum(pack.save.cards),
         mastery_bins: snap.masteryBins,
         forget: { due: num(fq.due), overdue: num(fq.overdue), learning: num(fq.learning), solid: num(fq.solid) },
@@ -2232,11 +2268,13 @@
       snapshot_version: OVERVIEW_VERSION,
       calculation_version: CALCULATION_VERSION,
       practice_total_version: PRACTICE_TOTAL_VERSION,
+      practice_today_version: PRACTICE_TODAY_VERSION,
       generated_at: when.toISOString(),
       event_since: "",
       days: window7.labels.slice(),
       source_counts: { progress: progressRows.length, cards: cards, events: events.length,
-        practice_total: sum(students.map(function (student) {return student.practice_total;})) },
+        practice_total: sum(students.map(function (student) {return student.practice_total;})),
+        practice_today: sum(students.map(function (student) {return student.practice_today;})) },
       students: students,
     };
   }
@@ -2287,7 +2325,9 @@
     var forgetTotals = emptyForget();
     var touchedSum = 0;
     var practiceSum = 0;
+    var practiceTodaySum = 0;
     var hasPracticeTotals = payload.practice_total_version === PRACTICE_TOTAL_VERSION;
+    var hasPracticeToday = payload.practice_today_version === PRACTICE_TODAY_VERSION;
     var i;
     for (i = 0; i < incoming.length; i++) {
       var src = incoming[i] || {};
@@ -2310,6 +2350,13 @@
         throw new Error("总练习量校验未通过，请刷新。");
       }
       practiceSum += practiceTotal || 0;
+      if (hasPracticeToday) {
+        var practiceToday = src.practice_today;
+        if (!Number.isSafeInteger(practiceToday) || practiceToday < 0) {
+          throw new Error("今日练习量校验未通过，请刷新。");
+        }
+        practiceTodaySum += practiceToday;
+      }
       var save = { daily: asObject(src.daily), studyDaily: asObject(src.study_daily) };
       var studied = studyMinuteSeries(save, sessionEventsFromMap(src.session_end_ms), when);
       for (var m = 0; m < studied.minutes.length && m < duration.length; m++) {
@@ -2361,6 +2408,9 @@
     if (hasPracticeTotals && practiceSum !== counts.practice_total) {
       throw new Error("总练习量校验未通过，请刷新。");
     }
+    if (hasPracticeToday && (!Number.isSafeInteger(counts.practice_today) || counts.practice_today !== practiceTodaySum)) {
+      throw new Error("今日练习量校验未通过，请刷新。");
+    }
     if (counts.cards != null && num(counts.cards) !== touchedSum) {
       throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
     }
@@ -2389,7 +2439,13 @@
       overview: true,
       students: rows,
       groups: groupStudents(rows),
-      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length },
+      kpis: {
+        students: rows.length,
+        active7: active7,
+        mastery: avg,
+        practiceToday: hasPracticeToday ? practiceTodaySum : null,
+        weak: classWeak.length,
+      },
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
       activity: { labels: window7.labels.map(shortDay), counts: activity },
       duration: { labels: window7.labels.map(shortDay), counts: duration },
@@ -2464,6 +2520,7 @@
     var students = [];
     var masteryValues = [];
     var active7 = 0;
+    var practiceToday = 0;
     var durationCounts = [0, 0, 0, 0, 0, 0, 0];
     var forgetTotals = emptyForget();
 
@@ -2485,6 +2542,7 @@
       var event7 = snap.event7;
       for (var ai = 0; ai < event7.length && ai < activity.length; ai++) activity[ai] += event7[ai];
       if (studentRow.mastery != null) masteryValues.push(studentRow.mastery);
+      practiceToday += practiceTodayCount(pack.events, now);
       var minutes = studentRow.minutes || [];
       for (var mi = 0; mi < minutes.length && mi < durationCounts.length; mi++) {
         durationCounts[mi] = round1(durationCounts[mi] + minutes[mi]);
@@ -2521,6 +2579,7 @@
         students: students.length,
         active7: active7,
         mastery: avg,
+        practiceToday: practiceToday,
         weak: weakList(weakMap).length,
       },
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
@@ -2679,6 +2738,8 @@
     totals: reportTotals,
     classWeak: classWeakReports,
     buildPersonal: buildPersonal,
+    practiceTodayCount: practiceTodayCount,
+    PRACTICE_TODAY_VERSION: PRACTICE_TODAY_VERSION,
     practiceInventory: practiceInventory,
     personalChartsHtml: personalChartsHtml,
     inventoryListsHtml: inventoryListsHtml,
@@ -2694,6 +2755,7 @@
     forgetCounts: forgetCounts,
     studyMinuteSeries: studyMinuteSeries,
     buildPersonal: buildPersonal,
+    practiceTodayCount: practiceTodayCount,
     practiceInventory: practiceInventory,
     personalChartsHtml: personalChartsHtml,
     inventoryListsHtml: inventoryListsHtml,

@@ -3392,10 +3392,30 @@
 
   const pct = (x) => (x == null ? "—" : Math.round(x * 100) + "%");
 
+  function ownPracticeToday() {
+    const study = window.QMStudy;
+    const bus = window.QuizMarioLearnerEvents;
+    if (!study || typeof study.practiceTodayCount !== "function") return null;
+    if (!bus || typeof bus.list !== "function" || typeof bus.syncState !== "function") return null;
+    let events = [];
+    let who = "";
+    try {
+      const state = bus.syncState() || {};
+      who = state.owner ? String(state.owner) : "";
+      events = bus.list() || [];
+    } catch (_) {
+      return null;
+    }
+    if (!who) return null;
+    return study.practiceTodayCount(events, new Date(), who);
+  }
+
   function renderStats() {
     const box = $("stats-body");
     if (!box) return;
     const st = computeStats();
+    const todayCount = ownPracticeToday();
+    const todayText = todayCount == null ? "—" : String(todayCount);
     const days = lastDays(14);
     const maxN = Math.max(1, ...days.map((d) => d.c + d.w + (d.unk || 0)));
     const W = 300, H = 110, bw = W / days.length;
@@ -3439,11 +3459,13 @@
     const radar = ownStudy ? "" : (axes ? ('<div class="stats-radar-wrap">' + FB.radarSvg(axes) + "</div>") : "");
     box.innerHTML =
       '<div class="stats-grid">' +
+      '<div title="今天记下的答题：答对、答错、不会。只计这个账号，按本机日期。不含错词本标记和到期信号。"><b>' + todayText + "</b>今日练习次数</div>" +
       "<div><b>" + st.streak + "</b>连续打卡(天)</div>" +
       "<div><b>" + st.learned + "</b>已学会词数</div>" +
       "<div><b>" + pct(st.acc7) + "</b>近7天正确率</div>" +
       "<div><b>" + pct(st.ret7) + "</b>近7天复习保持率</div>" +
       "</div>" + svg +
+      '<p class="stats-legend">今日练习次数是今天的答题事件（答对、答错、不会），按本机日期，只计当前账号。不含错词本标记和到期信号，也不把存档里的每日答题柱再加一遍。</p>' +
       '<p class="stats-legend">柱：每日答题量 · 黄线：每日正确率 · 累计答题 ' + st.answers + " 次 · 学习 " + st.activeDays + " 天</p>" +
       '<p class="stats-legend">通关是一组里已经巩固的词够了（间隔至少 1 天）。已学会要等下一天、第一次就认对，而且之前没看到答案。保持率只算这些隔天复习。点「不会」单独记下，不算选错。拼写改为键入；旧选择成绩不算独立拼写，不挡住第一次通关。</p>' +
       spellLine +
@@ -4128,6 +4150,10 @@
       });
     }
     renderStats();
+    document.addEventListener("quizmario:sync-state", function () {
+      var home = $("screen-home");
+      if (home && home.classList.contains("active")) renderStats();
+    });
   }
 
   // test hook (harmless in production)

@@ -22,7 +22,10 @@ assert.strictEqual(
 assert.ok(html.includes(api.DENIED_MESSAGE), "teacher page carries the role gate");
 assert.ok(html.includes("app_metadata"), "teacher page names app_metadata");
 assert.ok(html.includes('id="kpi-strip"') && html.includes("学员数") && html.includes("近7日活跃"));
-assert.ok(html.includes("平均进度指数") && html.includes("薄弱词数"));
+assert.ok(html.includes('id="kpi-practice-today"') && html.includes("今日练习量") && html.includes("薄弱词数"));
+assert.ok(!html.includes("平均进度指数"), "the top KPI is no longer the progress index");
+assert.ok(html.includes("teacher.js?v=20261130-practice-today1"));
+assert.ok(html.includes("study-metrics.js?v=20261130-practice-today1"));
 assert.ok(html.includes('id="chart-mastery"'), "mastery chart");
 assert.ok(html.includes('id="chart-activity"'), "activity chart");
 assert.ok(html.includes('id="chart-modes"'), "mode donut");
@@ -140,6 +143,15 @@ assert.ok(overviewSql.includes("statement_timeout = '20s'"));
 assert.ok(overviewSql.includes("revoke all on function public.teacher_class_board_overview(integer) from anon"));
 assert.ok(overviewSql.includes("grant execute on function public.teacher_class_board_overview(integer) to authenticated"));
 assert.ok(overviewSql.includes("teacher-board-overview-v1"));
+assert.ok(overviewSql.includes("practice_today_version"));
+assert.ok(overviewSql.includes("recorded-answer-events-v1"));
+const todaySql = overviewSql.slice(overviewSql.indexOf("answer_today as ("), overviewSql.indexOf("session_active as ("));
+assert.ok(todaySql.includes("local_today"), "today uses the same local day as the 7-day window");
+assert.ok(todaySql.includes("vocab.answer_correct") && todaySql.includes("vocab.answer_wrong") && todaySql.includes("vocab.answer_unknown"));
+assert.ok(!todaySql.includes("wrong_book") && !todaySql.includes("due_review") && !todaySql.includes("session."), "today is answer events only");
+assert.ok(js.includes("kpi-practice-today"));
+assert.ok(js.includes("kpis.practiceToday"));
+assert.ok(!js.includes("kpi-mastery"));
 assert.ok(!/function public\.teacher_class_board_overview[\s\S]{0,240}security definer/.test(overviewSql));
 assert.ok(!/user_metadata/.test(overviewSql), "overview SQL must not authorize from user metadata");
 assert.ok(!/service_role/.test(overviewSql));
@@ -231,6 +243,8 @@ assert.strictEqual(board.empty, false);
 assert.strictEqual(board.kpis.students, 2);
 assert.strictEqual(board.kpis.active7, 1);
 assert.strictEqual(board.kpis.mastery, 75);
+assert.strictEqual(board.kpis.practiceToday, 2, "today counts answer events, not the progress index");
+assert.notStrictEqual(board.kpis.practiceToday, board.kpis.mastery);
 assert.strictEqual(board.kpis.weak, 2);
 assert.deepStrictEqual(board.mastery.labels, ["0", "0.5", "1", "2", "3"]);
 assert.strictEqual(board.mastery.counts[1], 1, "0.5-star touched card");
@@ -267,6 +281,26 @@ function classView(data) {
   };
 }
 assert.deepStrictEqual(classView(overviewBoard), classView(board), "overview facts paint the same class board");
+assert.strictEqual(overviewBoard.kpis.practiceToday, 2);
+const unmarked = JSON.parse(JSON.stringify(facts));
+delete unmarked.practice_today_version;
+const faded = api.fromOverview(unmarked);
+assert.strictEqual(faded.kpis.practiceToday, null, "an overview without the today version does not reuse the progress index");
+assert.strictEqual(faded.kpis.mastery, 75);
+assert.throws(function () {
+  api.fromOverview(Object.assign({}, facts, { source_counts: Object.assign({}, facts.source_counts, { practice_today: 99 }) }));
+}, /今日练习量校验/);
+const bookToday = events.concat([
+  { learner_id: "student-a", event_id: "book-today", event_type: "vocab.wrong_book_add", headword: "adult", payload: {}, created_at: now.toISOString() },
+  { learner_id: "other-student", event_id: "other-today", event_type: "vocab.answer_correct", headword: "quiet", payload: {}, created_at: now.toISOString() },
+]);
+const withBook = api.buildBoard(progress, bookToday, [
+  { user_id: "student-a", masked_email: "anchor@school.com" },
+], now);
+assert.strictEqual(withBook.kpis.practiceToday, 3, "another student's answer counts; a wrong-book mark does not");
+assert.strictEqual(api.practiceTodayCount(bookToday, now, "student-a"), 2);
+assert.strictEqual(api.practiceTodayCount(bookToday, now, "other-student"), 1);
+assert.strictEqual(withBook.kpis.mastery, board.kpis.mastery);
 assert.strictEqual(overviewBoard.students[0].detailPending, true);
 assert.throws(function () { api.fromOverview(Object.assign({}, facts, { snapshot_version: "old" })); }, /校验/);
 assert.throws(function () { api.fromOverview(Object.assign({}, facts, { days: ["2000-01-01"] })); }, /本地日期/);
@@ -396,6 +430,7 @@ assert.strictEqual(empty.empty, true);
 assert.strictEqual(empty.kpis.students, 0);
 assert.strictEqual(empty.kpis.active7, 0);
 assert.strictEqual(empty.kpis.mastery, null);
+assert.strictEqual(empty.kpis.practiceToday, 0);
 assert.strictEqual(empty.kpis.weak, 0);
 assert.deepStrictEqual(empty.activity.counts, [0, 0, 0, 0, 0, 0, 0]);
 
