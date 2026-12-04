@@ -5,7 +5,7 @@
   if (!link) return;
   const registeredHost = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/;
   const noncePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-  const tracks = new Set(['zhongkao', 'gaokao', 'ielts']);
+  const fixed = new URL('als/', document.baseURI);
   let origin = '', checkedAt = 0, resolving, classroom;
 
   function freshOrigin() {
@@ -41,19 +41,20 @@
     catch (_) { return false; }
   }
 
-  link.addEventListener('pointerenter', () => { void resolveOrigin(); }, {passive: true});
-  link.addEventListener('focus', () => { void resolveOrigin(); });
+  function fixedAccount(source, child, origin) {
+    if (origin !== fixed.origin) return false;
+    try {
+      const page = new URL(child.location.href);
+      return page.origin === fixed.origin && page.pathname === fixed.pathname &&
+        child.document.getElementById('account')?.contentWindow === source;
+    } catch (_) { return false; }
+  }
+
   link.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
         event.metaKey || event.shiftKey || !window.__QM_ENTRY_AUTH_READY) return;
     const target = new URL(link.href);
-    const cached = freshOrigin();
-    if (cached) {
-      const track = target.searchParams.get('track');
-      target.href = cached;
-      target.searchParams.set('from', 'spotlight');
-      if (tracks.has(track)) target.searchParams.set('track', track);
-    }
+    if (target.origin !== fixed.origin || target.pathname !== fixed.pathname) return;
     const child = window.open(target.href, '_blank');
     if (!child) return;
     classroom = child;
@@ -64,16 +65,18 @@
     const {data, source} = event;
     const child = classroom;
     if (data?.type !== 'als:ready' || typeof data.nonce !== 'string' ||
-        !noncePattern.test(data.nonce) || !belongsToChild(source, child) ||
-        !registeredHost.test(event.origin)) return;
+        !noncePattern.test(data.nonce) || !belongsToChild(source, child)) return;
+    const direct = fixedAccount(source, child, event.origin);
+    if (!direct && !registeredHost.test(event.origin)) return;
     try {
-      if (event.origin !== await resolveOrigin()) return;
+      if (!direct && event.origin !== await resolveOrigin()) return;
       const requestOwner = window.__QM_ENTRY_OWNER;
       if (!requestOwner || !window.__QM_ENTRY_AUTH_READY || window.__QM_ENTRY_REDIRECTING) return;
       const result = await window.QuizMarioCloudClient.client().auth.getSession();
       const session = result.data?.session;
       if (classroom !== child || !belongsToChild(source, child) || requestOwner !== window.__QM_ENTRY_OWNER ||
-          result.error || event.origin !== freshOrigin()) return;
+          !window.__QM_ENTRY_AUTH_READY || window.__QM_ENTRY_REDIRECTING || result.error) return;
+      if (direct ? !fixedAccount(source, child, event.origin) : event.origin !== freshOrigin()) return;
       const token = session?.user?.id === requestOwner && session.access_token;
       source.postMessage(token
         ? {type: 'quizmario:als-session', nonce: data.nonce, access_token: token}
@@ -81,5 +84,4 @@
     } catch (_) { /* Keep the classroom's connection retry available. */ }
   });
 
-  void resolveOrigin();
 })();
