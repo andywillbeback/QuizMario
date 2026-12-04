@@ -45,7 +45,8 @@ function checkPublicBuild() {
     const data = fs.readFileSync(path.join(root, 'entry-assets', asset));
     assert.equal(createHash('sha256').update(data).digest('hex').slice(0,16), fingerprint, asset);
   }
-  assert.ok(refs.length >= 2);
+  assert.equal(refs.filter(ref => /\/account-[0-9a-f]{16}\.js$/.test(ref)).length, 1);
+  assert.equal(refs.filter(ref => /\/supabase-[0-9a-f]{16}\.js$/.test(ref)).length, 1);
   for (const ref of refs) assert.ok(assets.some(file => ref === './entry-assets/' + file));
   for (const field of ['email','password']) {
     const [, tag] = config.account.match(new RegExp('(<input\\b[^>]*id="' + field + '"[^>]*>)'));
@@ -61,23 +62,39 @@ function checkPublicBuild() {
   }
 }
 
+function storage() {
+  const values = new Map();
+  return {getItem(key){return values.get(key) ?? null;},setItem(key,value){values.set(key,String(value));},
+    removeItem(key){values.delete(key);}};
+}
+
+function fixtureToken(sub, session, revision = 1) {
+  const body = Buffer.from(JSON.stringify({sub,session_id:session,revision})).toString('base64url');
+  return 'test.' + body + '.fixture';
+}
+
 // Exercise the shipped JS with an isolated signing fixture and a fake DOM. No live student, network or key is used.
 async function checkEntry() {
   const keys = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'}, true, ['sign','verify']);
   const fixture = {...config,pin:await webcrypto.subtle.exportKey('jwk',keys.publicKey)};
   const target = 'https://classroom-test.trycloudflare.com';
   const nodes = new Map(), listeners = new Map(), calls = [], navigated = [], forms = [];
-  const token = 'private-test-account-token', code = 'transient-fixture-code-123456789';
+  const token = fixtureToken('student-a','session-a'), code = 'transient-fixture-code-123456789';
+  const localStorage = storage(), sessionStorage = storage();
   function element(id) {
-    if (!nodes.has(id)) nodes.set(id, {contentWindow:{},textContent:'',style:{},classList:{remove(){}},
-      hidden:id === 'lesson',addEventListener(){},removeAttribute(){},replaceChildren(){}});
+    if (!nodes.has(id)) nodes.set(id, {contentWindow:{postMessage(){}},textContent:'',style:{},classList:{remove(){}},
+      hidden:id === 'lesson',addEventListener(){},removeAttribute(){},replaceChildren(){this.textContent='';}});
     return nodes.get(id);
   }
   element('als-choice-config').textContent = JSON.stringify(fixture);
   const document = {getElementById:element,querySelectorAll:()=>[],addEventListener(){},
     body:{append(form){forms.push(form);}}, createElement(tag) {return {tag,append(el){this.field=el;},submit(){this.sent=true;}};}};
   const window = {addEventListener(name,cb){listeners.set(name,cb);}};
-  const location = {origin:config.spotlight,search:'',assign(url){navigated.push(new URL(url));}};
+  const location = {origin:config.spotlight,pathname:'/QuizMario/grok/als/',search:'',hash:'',
+    assign(url){navigated.push(new URL(url));}};
+  const history = {replaceState(_state,_name,url){
+    const next = new URL(url, location.origin);location.pathname=next.pathname;location.search=next.search;location.hash=next.hash;
+  }};
   const fetch = async (url, options) => {
     url = String(url); calls.push({url,options});
     const json = body => ({ok:true,async json(){return body;}});
@@ -92,9 +109,14 @@ async function checkEntry() {
     if (url === target + '/_als/handoff') return json({code});
     throw new Error('unexpected request ' + url);
   };
-  vm.runInNewContext(app[2], {document,window,location,fetch,crypto:webcrypto,performance,TextEncoder,atob,
-    URL,URLSearchParams,Uint8Array,AbortSignal,setTimeout,clearTimeout,setInterval(){},localStorage:{getItem(){return null;}}});
-  await window.alsPublicRoute.origin();
+  async function boot(tabStorage) {
+    vm.runInNewContext(app[2], {document,window,location,history,navigator:{},sessionStorage:tabStorage,localStorage,
+      fetch,crypto:webcrypto,performance,TextEncoder,atob,URL,URLSearchParams,Uint8Array,
+      AbortSignal,setTimeout,clearTimeout,setInterval(){}});
+    await window.alsPublicRoute.origin();
+    return window.alsPublicRoute.authOptions();
+  }
+  const initialAuth = await boot(sessionStorage);
   element('enter').onclick();
   for (const [origin,source] of [['https://other.example',element('account').contentWindow],[location.origin,{}]]) {
     listeners.get('message')({origin,source,data:{type:'streamlit:setComponentValue',value:{action:'session',access_token:token}}});
@@ -122,10 +144,49 @@ async function checkEntry() {
     assert.ok(!url.href.includes(token) && !url.href.includes(code));
     for (const name of url.searchParams.keys()) assert.ok(['classroom','from','entered','workspace','track'].includes(name));
   }
+
+  for (const id of ['prompt','choices','feedback','explain','draft']) element(id).textContent = 'previous student content';
+  element('lesson').hidden = false;
+  listeners.get('message')({origin:location.origin,source:element('account').contentWindow,
+    data:{type:'streamlit:setComponentValue',value:{action:'signed_out'}}});
+  assert.equal(element('lesson').hidden,true);
+  for (const id of ['prompt','choices','feedback','explain','draft']) assert.equal(element(id).textContent,'');
+
+  const encoded = access_token => JSON.stringify({access_token});
+  const key = initialAuth.storageKey;
+  initialAuth.storage.setItem(key,encoded(token));
+  assert.equal(localStorage.getItem(key),encoded(token));
+  const otherTab = await boot(storage());
+  assert.equal(otherTab.storage.getItem(key),encoded(token));
+  const tag = createHash('sha256').update('ALS-EXIT-V1\n' + code).digest('hex');
+
+  location.hash = '#als-exit='+'f'.repeat(64);
+  const unmatched = await boot(sessionStorage);
+  assert.equal(unmatched.privateTab,false,'a mismatched return must not sign the student out');
+  assert.equal(location.hash,'');
+  assert.equal(localStorage.getItem(key),encoded(token));
+
+  location.hash = '#als-exit='+tag;
+  const returned = await boot(sessionStorage);
+  assert.equal(location.hash,'','strip the completed return from the visible address');
+  assert.equal(returned.privateTab,true);
+  assert.equal(returned.storage.getItem(returned.storageKey),null);
+  assert.equal(localStorage.getItem(key),null,'a fresh visit must not inherit the departed session');
+
+  const rotated = encoded(fixtureToken('student-a','session-a',2));
+  otherTab.storage.setItem(key,rotated);
+  assert.equal(otherTab.storage.getItem(key),rotated,'an already-open tab can keep working');
+  assert.equal(localStorage.getItem(key),null,'refresh in the other tab must not restore shared access');
+  const cleanTab = await boot(storage());
+  assert.equal(cleanTab.storage.getItem(key),null);
+  const newer = encoded(fixtureToken('student-b','session-b'));
+  cleanTab.storage.setItem(key,newer);
+  otherTab.storage.removeItem(key);
+  assert.equal(localStorage.getItem(key),newer,'logging out an old tab must preserve the newly signed-in student');
 }
 
 (async () => {
   checkPublicBuild();
   await checkEntry();
-  console.log('PASS static ALS classroom: policy, assets, views, anonymous entry and private handoff');
+  console.log('PASS static ALS classroom: policy, assets, views, anonymous entry, private handoff and shared-device logout');
 })().catch(error => {console.error(error); process.exitCode = 1;});

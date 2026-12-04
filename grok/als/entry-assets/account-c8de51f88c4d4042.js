@@ -53,6 +53,12 @@
       const token=sessionStorage.getItem(handoffKey);
       if(token==='manual')return false;
       handoffMode=true;
+      const topPage=window.parent;
+      if(!topPage.__alsHandoffHistoryGuard){
+        topPage.__alsHandoffHistoryGuard=true;
+        topPage.addEventListener('pagehide',()=>{topPage.document.documentElement.style.visibility='hidden';});
+        topPage.addEventListener('pageshow',e=>{if(e.persisted)topPage.location.reload();});
+      }
       if(token){
         const segment=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
         const remaining=JSON.parse(atob(segment)).exp*1000-Date.now();
@@ -70,11 +76,14 @@
   }
   function initialize(){
     if(client||!args.url||!window.supabase)return;
-    client=supabase.createClient(args.url,args.public_key,{auth:{storageKey:'als-student-auth-v1',persistSession:true,autoRefreshToken:!args.startup,detectSessionInUrl:false},global:{fetch:boundedFetch}});
+    let publicAuth=null;
+    try{publicAuth=window.parent.alsPublicRoute?.authOptions?.();}catch(_){}
+    const stored=publicAuth?{storageKey:publicAuth.storageKey,storage:publicAuth.storage}:{storageKey:'als-student-auth-v1'};
+    client=supabase.createClient(args.url,args.public_key,{auth:{...stored,persistSession:true,autoRefreshToken:!args.startup,detectSessionInUrl:false},global:{fetch:boundedFetch}});
     $('submit').disabled=false;
     if(enterHandoff())return;
     try{
-      peer=args.spotlight_entry&&args.spotlight_origin?window.top.opener:null;
+      peer=!publicAuth?.privateTab&&args.spotlight_entry&&args.spotlight_origin?window.top.opener:null;
     }catch(_){peer=null}
     usingPeer=Boolean(peer);
     client.auth.onAuthStateChange((event,session)=>{queueMicrotask(()=>{if(!usingPeer)publish(session)})});
@@ -129,8 +138,19 @@
   };
   $('logout').onclick=async()=>{
     detachPeer();clearTimeout(handoffExpiry);
-    if(handoffMode)sessionStorage.removeItem(handoffKey);
-    else if(client)await client.auth.signOut({scope:'local'});
+    if(handoffMode){
+      const tag=sessionStorage.getItem('als.full.exit.v1');
+      sessionStorage.removeItem(handoffKey);sessionStorage.removeItem('als.full.exit.v1');
+      publish(null);
+      if(/^[a-f0-9]{64}$/.test(tag||'')){
+        // Both the destination and its command are fixed. Only the originating
+        // tab can consume the one-time return tag; it cannot authenticate anyone.
+        const back='https://andywillbeback.github.io/QuizMario/grok/als/#als-exit='+tag;
+        window.parent.location.replace(back);
+      }
+      return;
+    }
+    if(client)await client.auth.signOut({scope:'local'});
     publish(null);
   };
   new ResizeObserver(resize).observe(document.body);

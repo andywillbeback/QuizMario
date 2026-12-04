@@ -75,7 +75,7 @@
       const result = await window.QuizMarioCloudClient.client().auth.getSession();
       const session = result.data?.session;
       if (classroom !== child || !belongsToChild(source, child) || requestOwner !== window.__QM_ENTRY_OWNER ||
-          result.error) return;
+          !window.__QM_ENTRY_AUTH_READY || window.__QM_ENTRY_REDIRECTING || result.error) return;
       if (direct ? !fixedAccount(source, child, event.origin) : event.origin !== freshOrigin()) return;
       const token = session?.user?.id === requestOwner && session.access_token;
       source.postMessage(token
