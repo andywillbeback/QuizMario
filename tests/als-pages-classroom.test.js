@@ -15,12 +15,14 @@ const [app] = scriptTags(html).filter(([, attrs]) => !attrs.includes('type="appl
 const shell = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
 
 function checkPublicBuild() {
-  assert.deepEqual(Object.keys(config).sort(), ['account','intro','key','pin','spotlight','url']);
+  assert.deepEqual(Object.keys(config).sort(), ['account','intro','key','pin','receiver','spotlight','url']);
   assert.match(config.key, /^sb_publishable_[\w-]+$/);
   assert.equal(new URL(config.url).origin, config.url);
   assert.equal(new URL(config.spotlight).origin, config.spotlight);
   assert.equal(config.pin.kty, 'EC');
   assert.equal(config.pin.crv, 'P-256');
+  assert.equal(config.receiver.crv,'P-256');
+  assert.ok(!config.receiver.d && config.receiver.x !== config.pin.x);
   assert.ok(!Object.hasOwn(config.pin, 'd'));
   for (const field of ['x','y']) assert.equal(Buffer.from(config.pin[field], 'base64url').length, 32);
 
@@ -113,7 +115,8 @@ async function checkReturnedAccountWidget(authOptions) {
 // Exercise the shipped JS with an isolated signing fixture and a fake DOM. No live student, network or key is used.
 async function checkEntry() {
   const keys = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'}, true, ['sign','verify']);
-  const fixture = {...config,pin:await webcrypto.subtle.exportKey('jwk',keys.publicKey)};
+  const receiver=await webcrypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const fixture = {...config,pin:await webcrypto.subtle.exportKey('jwk',keys.publicKey),receiver:await webcrypto.subtle.exportKey('jwk',receiver.publicKey)};
   const target = 'https://classroom-test.trycloudflare.com';
   const nodes = new Map(), listeners = new Map(), calls = [], navigated = [], forms = [];
   const token = fixtureToken('student-a','session-a'), code = 'transient-fixture-code-123456789';
@@ -125,7 +128,7 @@ async function checkEntry() {
   }
   element('als-choice-config').textContent = JSON.stringify(fixture);
   const document = {getElementById:element,querySelectorAll:()=>[],addEventListener(){},
-    body:{append(form){forms.push(form);}}, createElement(tag) {return {tag,append(el){this.field=el;},submit(){this.sent=true;}};}};
+    head:{append(){}}, body:{append(form){forms.push(form);}}, createElement(tag) {return {tag,append(el){this.field=el;},submit(){this.sent=true;}};}};
   const window = {addEventListener(name,cb){listeners.set(name,cb);}};
   const location = {origin:config.spotlight,pathname:'/QuizMario/grok/als/',search:'',hash:'',
     assign(url){navigated.push(new URL(url));}};
@@ -134,8 +137,31 @@ async function checkEntry() {
   }};
   const fetch = async (url, options) => {
     url = String(url); calls.push({url,options});
-    const json = body => ({ok:true,async json(){return body;}});
-    if (url === config.url + '/rest/v1/rpc/als_student_origin_v1') return json(target);
+    const json=body=>new Response(JSON.stringify(body),{status:200});
+    if (new URL(url).pathname === '/rest/v1/rpc/als_student_origin_v1') {
+      assert.equal(new URL(url).searchParams.get('apikey'),config.key);
+      assert.ok(!options.headers?.Authorization);return json(target);
+    }
+    if(url===target+'/_als/secure-open') {
+      const plain=(x)=>Buffer.from(x,'base64url'), api=webcrypto.subtle, outer=JSON.parse(options.body);
+      assert.deepEqual(Object.keys(options.headers),['Content-Type']);
+      assert.match(options.headers['Content-Type'],/^text\/plain/);
+      assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+      assert.ok(!options.body.includes(token));
+      const peer=await api.importKey('raw',plain(outer.epk),{name:'ECDH',namedCurve:'P-256'},false,[]);
+      const secret=await api.deriveBits({name:'ECDH',public:peer},receiver.privateKey,256);
+      const seed=await api.importKey('raw',secret,'HKDF',false,['deriveBits']);
+      const ctx=['ALS-SECURE-OPEN-V1',location.origin,target,outer.iat,outer.nonce].join('\n');
+      const both=await api.deriveBits({name:'HKDF',hash:'SHA-256',salt:plain(outer.nonce),info:Buffer.from(ctx)},seed,512);
+      const [send,reply]=await Promise.all([api.importKey('raw',both.slice(0,32),'AES-GCM',false,['decrypt']),
+        api.importKey('raw',both.slice(32),'AES-GCM',false,['encrypt'])]);
+      const decoded=await api.decrypt({name:'AES-GCM',iv:plain(outer.iv),additionalData:Buffer.from(ctx+'\nrequest')},send,plain(outer.data));
+      assert.deepEqual(JSON.parse(Buffer.from(decoded).toString()),{op:'open',track:'gaokao',token});
+      const iv=webcrypto.getRandomValues(new Uint8Array(12));
+      const data=await api.encrypt({name:'AES-GCM',iv,additionalData:Buffer.from(ctx+'\nresponse')},reply,
+        Buffer.from(JSON.stringify({status:200,body:{mode:'choice',prompt:'fixture'}})));
+      return json({v:1,iv:Buffer.from(iv).toString('base64url'),data:Buffer.from(data).toString('base64url')});
+    }
     if (url === target + '/_als/practice' && options.headers.Authorization?.startsWith('ALS-Route-Probe ')) {
       const nonce = options.headers.Authorization.slice('ALS-Route-Probe '.length);
       const expires = Math.floor(Date.now()/1000) + 60;
@@ -148,9 +174,9 @@ async function checkEntry() {
   };
   async function boot(tabStorage) {
     vm.runInNewContext(app[2], {document,window,location,history,navigator:{},sessionStorage:tabStorage,localStorage,
-      fetch,crypto:webcrypto,performance,TextEncoder,atob,URL,URLSearchParams,Uint8Array,
+      fetch,crypto:webcrypto,performance,TextEncoder,TextDecoder,atob,btoa,URL,URLSearchParams,Uint8Array,
       AbortSignal,setTimeout,clearTimeout,setInterval(){}});
-    await window.alsPublicRoute.origin();
+    await new Promise(resolve=>setImmediate(resolve));
     return window.alsPublicRoute.authOptions();
   }
   const initialAuth = await boot(sessionStorage);
@@ -159,8 +185,10 @@ async function checkEntry() {
     listeners.get('message')({origin,source,data:{type:'streamlit:setComponentValue',value:{action:'session',access_token:token}}});
   }
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(calls.length, 2, 'an anonymous entry only discovers and verifies the public route');
-  assert.equal(calls[1].options.body, '{}');
+  assert.equal(calls.length,1,'an anonymous entry only reads the public directory');
+  const result=await window.alsPublicRoute.sealedOpen('gaokao',token,()=>true);
+  assert.equal(result.prompt,'fixture');
+  assert.equal(calls.length,2,'server authentication and opening the question share one request');
   assert.ok(element('lesson').hidden);
   assert.equal(element('prompt').textContent, '');
   await window.alsPublicRoute.full('grammar','gaokao','');
@@ -179,7 +207,7 @@ async function checkEntry() {
     const url = new URL(address);
     assert.equal(url.username+url.password+url.hash,'');
     assert.ok(!url.href.includes(token) && !url.href.includes(code));
-    for (const name of url.searchParams.keys()) assert.ok(['classroom','from','entered','workspace','track'].includes(name));
+    for (const name of url.searchParams.keys()) assert.ok((['classroom','from','entered','workspace','track'].includes(name) || (name==='apikey' && url.origin===config.url && url.searchParams.get(name)===config.key)));
   }
 
   for (const id of ['prompt','choices','feedback','explain','draft']) element(id).textContent = 'previous student content';
