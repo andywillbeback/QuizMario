@@ -8,6 +8,13 @@
   if (!api && typeof require === "function") api = require("./study-metrics.js");
   if (!api) throw new Error("study-metrics.js did not load");
   var syncCore = root.QuizMarioSyncCore || (typeof require === 'function' ? require('./sync-core.js') : null);
+  var profileName = null;
+  try {
+    if (root.QuizMarioProfileName) profileName = root.QuizMarioProfileName;
+    else if (typeof require === "function") profileName = require("./profile-name.js");
+  } catch (err) {
+    profileName = root.QuizMarioProfileName || null;
+  }
   root.QMTeacher = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
@@ -137,6 +144,141 @@
     throw last || new Error("读取失败");
   }
 
+  function profileNames() {
+    if (root.QuizMarioProfileName && root.QuizMarioProfileName.validateClassName) return root.QuizMarioProfileName;
+    if (profileName && profileName.validateClassName) return profileName;
+    return null;
+  }
+
+  function classIsDroppable(key) {
+    var names = profileNames();
+    if (!names || !key) return false;
+    var checked = names.validateClassName(key);
+    return !!(checked.ok && checked.cls === key);
+  }
+
+  /** Args for the class-move RPC. The save itself is not sent. */
+  function assignClassArgs(studentId, className) {
+    var names = profileNames();
+    if (!names) return { ok: false, error: "班级名校验没有加载。" };
+    var checked = names.validateClassName(className);
+    if (!checked.ok) return { ok: false, error: checked.error || "请填写班级名。" };
+    if (!studentId) return { ok: false, error: "找不到这位学员。" };
+    return {
+      ok: true,
+      fn: "teacher_assign_class",
+      args: { student_id: String(studentId), class_name: checked.cls },
+    };
+  }
+
+  /**
+   * Move one roster row into an existing class. Mutates that student's cls
+   * and rebuilds groups. Other fields on the student stay as they are.
+   */
+  function applyStudentClassMove(board, studentId, className) {
+    var built = assignClassArgs(studentId, className);
+    if (!built.ok) return { ok: false, error: built.error, board: board };
+    var students = board && board.students;
+    if (!students || !students.length) return { ok: false, error: "找不到这位学员。", board: board };
+    var st = null;
+    for (var i = 0; i < students.length; i++) {
+      if (students[i] && String(students[i].id) === String(studentId)) st = students[i];
+    }
+    if (!st) return { ok: false, error: "找不到这位学员。", board: board };
+    if (api.classKeyOf(st) === built.args.class_name) {
+      return { ok: true, unchanged: true, board: board, cls: built.args.class_name, student: st };
+    }
+    var previous = typeof st.cls === "string" ? st.cls : "";
+    st.cls = built.args.class_name;
+    if (st.full) st.full.cls = built.args.class_name;
+    board.groups = api.groupStudents(students);
+    return {
+      ok: true,
+      unchanged: false,
+      board: board,
+      cls: built.args.class_name,
+      previous: previous,
+      student: st,
+    };
+  }
+
+  /**
+   * A board read that started before a move still carries the old class.
+   * Reapply moves newer than that read. A read that started after the move
+   * is the server copy, so those moves are dropped.
+   */
+  function reconcileClassMoves(board, overrides, readStamp) {
+    var next = {};
+    var students = (board && board.students) || [];
+    var changed = false;
+    var ids = Object.keys(overrides || {});
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var over = overrides[id];
+      if (!over || !over.cls) continue;
+      var st = null;
+      for (var s = 0; s < students.length; s++) {
+        if (String(students[s].id) === String(id)) st = students[s];
+      }
+      if (!st) {
+        next[id] = over;
+        continue;
+      }
+      if (readStamp != null && over.stamp <= readStamp) continue;
+      if (api.classKeyOf(st) !== over.cls) {
+        st.cls = over.cls;
+        if (st.full) st.full.cls = over.cls;
+        changed = true;
+      }
+      next[id] = over;
+    }
+    if (changed && board) board.groups = api.groupStudents(students);
+    return { board: board, overrides: next, changed: changed };
+  }
+
+  /** Patch the in-memory snapshot's class only. Cards and other keys stay. */
+  function rememberClassOnSource(board, studentId, cls, saveUpdatedAt, columnUpdatedAt) {
+    var payload = board && board.sourcePayload;
+    var progress = payload && payload.progress;
+    if (!Array.isArray(progress)) return false;
+    var found = false;
+    for (var i = 0; i < progress.length; i++) {
+      var row = progress[i];
+      if (!row || String(row.user_id) !== String(studentId)) continue;
+      if (!row.save || typeof row.save !== "object" || Array.isArray(row.save)) continue;
+      if (!row.save.profile || typeof row.save.profile !== "object" || Array.isArray(row.save.profile)) {
+        row.save.profile = {};
+      }
+      row.save.profile.cls = cls;
+      if (saveUpdatedAt) row.save.updatedAt = saveUpdatedAt;
+      if (columnUpdatedAt) row.updated_at = columnUpdatedAt;
+      found = true;
+    }
+    return found;
+  }
+
+  function assignClassMessage(err) {
+    var text = String((err && (err.message || err.details)) || err || "");
+    if (isNotTeacherError(err)) return api.DENIED_MESSAGE;
+    if (/class_name_required/.test(text)) return "请填写班级名。";
+    if (/class_name_too_long/.test(text)) return "班级名最多 20 个字。";
+    if (/student_save_missing/.test(text)) return "这位学员还没有云端存档，班级没有改。";
+    if (/class_move_would_change_save/.test(text)) return "班级没有改。这次写入会碰到别的存档，已停下。";
+    if (/teacher_assign_class|PGRST202|could not find the function|schema cache/i.test(text)) {
+      return "班级没有写入。请在 Supabase SQL 编辑器运行 supabase/teacher_assign_class.sql，然后刷新。";
+    }
+    if (isRetryableLoadError(err)) return "班级没有写入。网络中断了，请再拖一次。";
+    return "班级没有改成。" + (text || "请再试一次。");
+  }
+
+  function normalizeAssignResult(data) {
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (e) { data = null; }
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    return data;
+  }
+
   api.isNotTeacherError = isNotTeacherError;
   api.isRetryableLoadError = isRetryableLoadError;
   api.boardLoadMessage = boardLoadMessage;
@@ -145,6 +287,13 @@
   api.readOverview = readOverview;
   api.readClassPayload = readClassPayload;
   api.loadClass = loadClass;
+  api.classIsDroppable = classIsDroppable;
+  api.assignClassArgs = assignClassArgs;
+  api.applyStudentClassMove = applyStudentClassMove;
+  api.reconcileClassMoves = reconcileClassMoves;
+  api.rememberClassOnSource = rememberClassOnSource;
+  api.assignClassMessage = assignClassMessage;
+  api.normalizeAssignResult = normalizeAssignResult;
 
   if (typeof document === "undefined") return;
   if (!document.getElementById("board")) return;
@@ -158,6 +307,11 @@
   var $ = function (id) { return document.getElementById(id); };
   var charts = {};
   var board = null;
+  var classOverrides = Object.create(null);
+  var moveSerial = 0;
+  var classMoveInFlight = false;
+  var drag = null;
+  var suppressClick = false;
   var fullBoard = null;
   var fullBoardAt = 0;
   var detailById = null;
@@ -396,7 +550,10 @@
 
   function studentRows(list) {
     return list.map(function (st) {
-      return "<tr data-id=\"" + esc(st.id) + "\"" + (st.id === selectedId ? " class=\"is-on\"" : "") + ">" +
+      var classes = ["student-row"];
+      if (st.id === selectedId) classes.push("is-on");
+      return "<tr data-id=\"" + esc(st.id) + "\" data-class-key=\"" + esc(api.classKeyOf(st)) + "\" class=\"" + classes.join(" ") + "\">" +
+        "<td class=\"drag-cell\" data-drag-handle=\"1\" title=\"拖到另一个班级\">拖</td>" +
         "<td>" + esc(st.email) + "</td>" +
         "<td>" + esc(st.name || "—") + "</td>" +
         "<td>" + esc(st.trackLabel) + "</td>" +
@@ -410,18 +567,40 @@
     }).join("");
   }
 
+  function renderDropBar(data) {
+    var bar = $("class-drop-bar");
+    if (!bar) return;
+    var groups = (data && data.groups) || [];
+    var chips = [];
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i];
+      if (!api.classIsDroppable(group.key)) continue;
+      chips.push("<span class=\"class-drop\" data-class-key=\"" + esc(group.key) + "\" data-droppable=\"1\">" +
+        esc(group.label) + "</span>");
+    }
+    if (!chips.length) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = "<span class=\"class-drop-label\">拖到班级</span>" + chips.join("");
+  }
+
   function renderTable(data) {
     var body = $("student-body");
     if (!body) return;
     var groups = visibleGroups(data);
     if (!groups.length) {
-      body.innerHTML = "<tr class=\"class-row\"><td colspan=\"10\">这个班级还没有学员。</td></tr>";
+      body.innerHTML = "<tr class=\"class-row\"><td colspan=\"11\">这个班级还没有学员。</td></tr>";
       return;
     }
     body.innerHTML = groups.map(function (group) {
       var note = group.key ? "" : " · 学生可在学习首页改班级名";
-      return "<tr class=\"class-row\"><td colspan=\"10\"><strong>" + esc(group.label) + "</strong> · " +
-        group.students.length + " 人" + esc(note) +
+      var droppable = api.classIsDroppable(group.key) ? "1" : "0";
+      var hint = droppable === "1" ? "<span class=\"drop-hint\">拖到这里</span>" : "";
+      return "<tr class=\"class-row\" data-class-key=\"" + esc(group.key) + "\" data-droppable=\"" + droppable + "\"><td colspan=\"11\"><strong>" + esc(group.label) + "</strong> · " +
+        group.students.length + " 人" + esc(note) + hint +
         "<button type=\"button\" class=\"ghost\" data-export-class=\"" + esc(optionValueForClass(group.key)) + "\">下载该班学情</button></td></tr>" +
         studentRows(group.students);
     }).join("");
@@ -780,7 +959,9 @@
     downloadKey = null;
   }
 
-  function paint(data) {
+  function paint(data, readToken) {
+    var reconciled = api.reconcileClassMoves(data, classOverrides, readToken ? readToken.stamp : null);
+    classOverrides = reconciled.overrides;
     if (data && data.detailReady) {
       fullBoard = data;
       fullBoardAt = Date.now();
@@ -795,6 +976,7 @@
     }
     board = data;
     renderClassSelect(data);
+    renderDropBar(data);
     renderKpis(data);
     show("empty-state", data.empty);
     show("chart-grid", !data.empty);
@@ -904,6 +1086,7 @@
   }
   async function automaticRefresh() {
     if (!autoUser) return;
+    if (classMoveInFlight || drag) { scheduleAutoRefresh(); return; }
     if (document.visibilityState === 'hidden' || (root.navigator && root.navigator.onLine === false)) { scheduleAutoRefresh(); return; }
     var client = clientOrNull();
     if (!client) return;
@@ -915,17 +1098,19 @@
   }
   async function ensureFull(client, epoch, force) {
     if (!client) return;
+    if (classMoveInFlight || drag) return;
     if (fullRunning && !force) return;
     if (!force && fullBoard && fullBoard.detailReady && Date.now() - fullBoardAt < 45000) return;
+    var readToken = { stamp: moveSerial };
     var token = ++fullToken;
     fullRunning = true;
     try {
       var payload = await readClassPayload(client, { timeout: 90000, delays: [0] });
-      if (token !== fullToken || epoch !== detailEpoch) return;
+      if (token !== fullToken || epoch !== detailEpoch || drag) return;
       var data = api.fromSnapshot(payload);
       data.detailReady = true;
       data.note = "";
-      paint(data);
+      paint(data, readToken);
       var status = $("cloud-status");
       if (status) status.textContent = statusLine(data);
       if (downloadQueued) {
@@ -952,7 +1137,9 @@
 
   async function openBoard(client, user, opts) {
     opts = opts || {};
+    if (classMoveInFlight || drag) return;
     if (loadInProgress) return;
+    var readToken = { stamp: moveSerial };
     var epoch = ++loadEpoch;
     if (opts.fresh) detailEpoch++;
     if (!api.isTeacher(user)) {
@@ -965,9 +1152,9 @@
     $("cloud-status").textContent = "正在读取云端进度…";
     try {
       var data = await loadClass(client, user);
-      if (epoch !== loadEpoch) return;
+      if (epoch !== loadEpoch || drag) return;
       autoFailures = 0;
-      paint(data);
+      paint(data, readToken);
       $("cloud-status").textContent = data.note || statusLine(data);
       if (!data.detailReady) ensureFull(client, detailEpoch, !!opts.fresh);
     } catch (err) {
@@ -1016,6 +1203,10 @@
   }
 
   async function logout() {
+    drag = null;
+    classMoveInFlight = false;
+    classOverrides = Object.create(null);
+    clearDragVisuals();
     loadEpoch++;
     loadInProgress = false; board = null; stopAutoRefresh();
     var client = clientOrNull();
@@ -1130,9 +1321,277 @@
       }
     });
   }
+  function setMoveStatus(text) {
+    var status = $("cloud-status");
+    if (status) status.textContent = text;
+  }
+
+  function studentLabel(st) {
+    if (!st) return "这位学员";
+    if (st.name) return st.name;
+    if (st.email) return st.email;
+    return "这位学员";
+  }
+
+  function refreshRoster() {
+    if (!board) return;
+    renderClassSelect(board);
+    renderDropBar(board);
+    renderTable(board);
+    if (!selectedId) {
+      renderDetail(null);
+      return;
+    }
+    var st = null;
+    var students = board.students || [];
+    for (var i = 0; i < students.length; i++) {
+      if (students[i].id === selectedId) st = students[i];
+    }
+    renderDetail(st);
+  }
+
+  function paintMovedClass(studentId, cls) {
+    if (board) {
+      api.applyStudentClassMove(board, studentId, cls);
+      api.rememberClassOnSource(board, studentId, cls);
+    }
+    if (fullBoard && fullBoard !== board) {
+      api.applyStudentClassMove(fullBoard, studentId, cls);
+      api.rememberClassOnSource(fullBoard, studentId, cls);
+    }
+    if (detailById && detailById[studentId]) detailById[studentId].cls = cls;
+  }
+
+  function restoreMovedClass(studentId, previous) {
+    delete classOverrides[studentId];
+    function put(target) {
+      if (!target || !target.students) return;
+      for (var i = 0; i < target.students.length; i++) {
+        if (String(target.students[i].id) !== String(studentId)) continue;
+        target.students[i].cls = previous || "";
+        if (target.students[i].full) target.students[i].full.cls = previous || "";
+      }
+      target.groups = api.groupStudents(target.students);
+    }
+    put(board);
+    if (fullBoard && fullBoard !== board) put(fullBoard);
+    if (detailById && detailById[studentId]) detailById[studentId].cls = previous || "";
+    api.rememberClassOnSource(board, studentId, previous || "");
+    if (fullBoard && fullBoard !== board) api.rememberClassOnSource(fullBoard, studentId, previous || "");
+    refreshRoster();
+  }
+
+  function nodesWithClassKey() {
+    if (!document.querySelectorAll) return [];
+    return document.querySelectorAll("[data-class-key]");
+  }
+
+  function paintDrop(key) {
+    var nodes = nodesWithClassKey();
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var on = !!(key && node.getAttribute("data-class-key") === key && node.getAttribute("data-droppable") !== "0");
+      if (node.classList) node.classList.toggle("is-drop", on);
+    }
+  }
+
+  function markDragOrigin(key) {
+    var nodes = nodesWithClassKey();
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var on = key != null && node.getAttribute("data-class-key") === key;
+      if (node.classList) node.classList.toggle("is-origin", on);
+    }
+  }
+
+  function clearDragVisuals() {
+    var roster = $("student-body");
+    if (roster && roster.classList) roster.classList.remove("is-assigning");
+    paintDrop("");
+    markDragOrigin(null);
+    var ghost = $("class-drag-ghost");
+    if (ghost && ghost.remove) ghost.remove();
+  }
+
+  function ensureGhost() {
+    var existing = $("class-drag-ghost");
+    if (existing) return existing;
+    if (!document.createElement || !document.body || !document.body.appendChild) return null;
+    var ghost = document.createElement("div");
+    ghost.id = "class-drag-ghost";
+    ghost.className = "class-drag-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function moveGhost(x, y, text) {
+    var ghost = ensureGhost();
+    if (!ghost) return;
+    ghost.textContent = text || "";
+    ghost.style.left = (x + 14) + "px";
+    ghost.style.top = (y + 14) + "px";
+  }
+
+  function classUnderPoint(x, y) {
+    if (!document.elementFromPoint) return "";
+    var el = document.elementFromPoint(x, y);
+    if (!el || !el.closest) return "";
+    var row = el.closest("[data-class-key]");
+    if (!row) return "";
+    return row.getAttribute("data-class-key") || "";
+  }
+
+  function acceptDropClass(key, origin) {
+    if (!api.classIsDroppable(key)) return "";
+    if (key === origin) return "";
+    return key;
+  }
+
+  function assignStudentClass(studentId, className) {
+    if (classMoveInFlight || !board) return;
+    var st = null;
+    var students = board.students || [];
+    for (var i = 0; i < students.length; i++) {
+      if (String(students[i].id) === String(studentId)) st = students[i];
+    }
+    if (!st) return;
+    var built = api.assignClassArgs(studentId, className);
+    if (!built.ok) {
+      setMoveStatus(built.error || "请填写班级名。");
+      return;
+    }
+    if (api.classKeyOf(st) === built.args.class_name) return;
+    var previous = typeof st.cls === "string" ? st.cls : "";
+    var label = studentLabel(st);
+    moveSerial += 1;
+    classOverrides[studentId] = { cls: built.args.class_name, stamp: moveSerial, previous: previous };
+    classMoveInFlight = true;
+    paintMovedClass(studentId, built.args.class_name);
+    refreshRoster();
+    setMoveStatus("正在把「" + label + "」移到「" + built.args.class_name + "」…");
+    var client = clientOrNull();
+    if (!client) {
+      restoreMovedClass(studentId, previous);
+      classMoveInFlight = false;
+      setMoveStatus("还没登录，班级没有改。");
+      return;
+    }
+    var query = client.rpc(built.fn, built.args);
+    var pending = syncCore ? syncCore.request(query, 20000) : query;
+    Promise.resolve(pending).then(function (res) {
+      if (res && res.error) throw res.error;
+      var body = api.normalizeAssignResult(res && res.data);
+      if (!body || body.cls !== built.args.class_name) throw new Error("班级写入结果对不上");
+      api.rememberClassOnSource(board, studentId, body.cls, body.updatedAt, body.updated_at);
+      if (fullBoard && fullBoard !== board) {
+        api.rememberClassOnSource(fullBoard, studentId, body.cls, body.updatedAt, body.updated_at);
+      }
+      classMoveInFlight = false;
+      setMoveStatus("已把「" + label + "」移到「" + body.cls + "」。");
+      try {
+        var again = clientOrNull();
+        if (again && autoUser) openBoard(again, autoUser);
+        else scheduleAutoRefresh();
+      } catch (e) {
+        scheduleAutoRefresh();
+      }
+    }).catch(function (err) {
+      restoreMovedClass(studentId, previous);
+      classMoveInFlight = false;
+      setMoveStatus(api.assignClassMessage(err));
+      scheduleAutoRefresh();
+    });
+  }
+
+  function studentRowFromEvent(ev) {
+    var target = ev && ev.target;
+    if (!target || !target.closest) return null;
+    return target.closest("tr.student-row");
+  }
+
+  function onPointerDown(ev) {
+    if (classMoveInFlight || drag) return;
+    if (ev.button != null && ev.button !== 0) return;
+    var row = studentRowFromEvent(ev);
+    if (!row || !board) return;
+    if (ev.pointerType && ev.pointerType !== "mouse" && ev.pointerType !== "pen") {
+      var handle = ev.target && ev.target.closest && ev.target.closest("[data-drag-handle]");
+      if (!handle) return;
+    }
+    drag = {
+      pointerId: ev.pointerId,
+      id: row.getAttribute("data-id"),
+      origin: row.getAttribute("data-class-key") || "",
+      x: ev.clientX,
+      y: ev.clientY,
+      started: false,
+      hover: "",
+    };
+  }
+
+  function onPointerMove(ev) {
+    if (!drag || ev.pointerId !== drag.pointerId) return;
+    var dx = ev.clientX - drag.x;
+    var dy = ev.clientY - drag.y;
+    if (!drag.started) {
+      if (dx * dx + dy * dy < 100) return;
+      drag.started = true;
+      suppressClick = true;
+      var roster = $("student-body");
+      if (roster && roster.setPointerCapture) {
+        try { roster.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+      if (roster && roster.classList) roster.classList.add("is-assigning");
+      if (rowClassList(drag.id)) rowClassList(drag.id).add("is-dragging");
+      markDragOrigin(drag.origin);
+    }
+    if (ev.preventDefault) ev.preventDefault();
+    var key = classUnderPoint(ev.clientX, ev.clientY);
+    var next = acceptDropClass(key, drag.origin);
+    drag.hover = next;
+    paintDrop(next);
+    var text = next ? ("移到「" + next + "」") : (key && key === drag.origin ? "已在这个班" : "拖到另一个班级");
+    moveGhost(ev.clientX, ev.clientY, text);
+  }
+
+  function rowClassList(id) {
+    var roster = $("student-body");
+    if (!roster || !roster.querySelectorAll) return null;
+    var rows = roster.querySelectorAll("tr.student-row");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-id") === String(id)) return rows[i].classList;
+    }
+    return null;
+  }
+
+  function finishDrag(ev, commit) {
+    if (!drag || (ev && ev.pointerId != null && ev.pointerId !== drag.pointerId)) return;
+    var current = drag;
+    drag = null;
+    var key = "";
+    if (commit && ev) key = classUnderPoint(ev.clientX, ev.clientY) || current.hover || "";
+    clearDragVisuals();
+    if (!current.started) return;
+    var next = acceptDropClass(key, current.origin);
+    if (next) assignStudentClass(current.id, next);
+  }
+
+  var rosterBody = $("student-body");
+  if (rosterBody) {
+    rosterBody.addEventListener("pointerdown", onPointerDown);
+    rosterBody.addEventListener("pointermove", onPointerMove, { passive: false });
+    rosterBody.addEventListener("pointerup", function (ev) { finishDrag(ev, true); });
+    rosterBody.addEventListener("pointercancel", function (ev) { finishDrag(ev, false); });
+  }
+
   var body = $("student-body");
   if (body) {
     body.addEventListener("click", function (ev) {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
       var exportBtn = ev.target.closest ? ev.target.closest("[data-export-class]") : null;
       if (exportBtn) {
         ev.preventDefault();
