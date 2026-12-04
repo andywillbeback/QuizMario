@@ -46,11 +46,21 @@
   }
   const handoffKey='als.full.handoff.v1';
   let handoffMode=false,handoffExpiry=null;
+  const closedPrefix='als.full.closed.v1.';
+  function recordExit(tag,until){
+    for(let i=localStorage.length-1;i>=0;i--){
+      const k=localStorage.key(i);
+      if(k?.startsWith(closedPrefix) && Number(localStorage.getItem(k))<=Date.now())localStorage.removeItem(k);
+    }
+    localStorage.setItem(closedPrefix+tag,String(until));
+  }
   function enterHandoff(){
     if(args.startup)return false;
     try{
       if(new URL(window.parent.location.href).searchParams.get('fast_handoff')!=='1')return false;
-      const token=sessionStorage.getItem(handoffKey);
+      let token=sessionStorage.getItem(handoffKey);
+      const receipt=sessionStorage.getItem('als.full.exit.v1');
+      if(receipt && Number(localStorage.getItem(closedPrefix+receipt))>Date.now())token=null;
       if(token==='manual')return false;
       handoffMode=true;
       const topPage=window.parent;
@@ -140,6 +150,11 @@
     detachPeer();clearTimeout(handoffExpiry);
     if(handoffMode){
       const tag=sessionStorage.getItem('als.full.exit.v1');
+      if(tag){
+        let until=Date.now()+3600000;
+        try{until=JSON.parse(atob(lastToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch(_){}
+        recordExit(tag,until);
+      }
       sessionStorage.removeItem(handoffKey);sessionStorage.removeItem('als.full.exit.v1');
       publish(null);
       if(/^[a-f0-9]{64}$/.test(tag||'')){

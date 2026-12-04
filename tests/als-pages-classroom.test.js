@@ -62,15 +62,52 @@ function checkPublicBuild() {
   }
 }
 
-function storage() {
+function storage(source) {
   const values = new Map();
-  return {getItem(key){return values.get(key) ?? null;},setItem(key,value){values.set(key,String(value));},
-    removeItem(key){values.delete(key);}};
+  for (let i=0; source && i<source.length; i++) {
+    const key = source.key(i);
+    values.set(key,source.getItem(key));
+  }
+  return {get length(){return values.size;},key(index){return [...values.keys()][index] ?? null;},
+    getItem(key){return values.get(String(key)) ?? null;},setItem(key,value){values.set(String(key),String(value));},
+    removeItem(key){values.delete(String(key));},clear(){values.clear();}};
 }
 
 function fixtureToken(sub, session, revision = 1) {
-  const body = Buffer.from(JSON.stringify({sub,session_id:session,revision})).toString('base64url');
+  const exp = Math.floor(Date.now()/1000) + 3600;
+  const body = Buffer.from(JSON.stringify({sub,session_id:session,exp,revision})).toString('base64url');
   return 'test.' + body + '.fixture';
+}
+
+async function checkReturnedAccountWidget(authOptions) {
+  const accountRef = scriptTags(config.account).map(([,attrs])=>attrs.match(/src="([^"]+)"/)?.[1])
+    .find(ref=>ref && ref.includes('/account-'));
+  const widget = fs.readFileSync(path.join(root, accountRef),'utf8');
+  const elements = new Map(), rendered = [], peerMessages = [];
+  const document = {body:{getBoundingClientRect(){return {height:80};}},getElementById(id){
+    if (!elements.has(id)) elements.set(id,{});
+    return elements.get(id);
+  }};
+  const parent = {location:{href:config.spotlight+'/QuizMario/grok/als/'},
+    alsPublicRoute:{authOptions:()=>authOptions},postMessage(data){rendered.push(data);}};
+  let onMessage, providerOptions, reads=0;
+  const supabase = {createClient(_url,_key,options){
+    providerOptions = options;
+    return {auth:{onAuthStateChange(){},async getSession(){reads++;return {data:{session:null}};}}};
+  }};
+  const window = {origin:config.spotlight,parent,supabase,top:{opener:{postMessage(data){peerMessages.push(data);}}},
+    addEventListener(name,cb){if (name === 'message') onMessage=cb;}};
+  vm.runInNewContext(widget,{window,document,supabase,crypto:webcrypto,URL,ResizeObserver:class {observe(){}},
+    setTimeout(){},setInterval(){},clearTimeout(){},clearInterval(){}});
+  onMessage({source:parent,origin:window.origin,data:{type:'streamlit:render',
+    args:{url:config.url,public_key:config.key,spotlight_origin:config.spotlight,spotlight_entry:true}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(providerOptions.auth.storageKey,authOptions.storageKey);
+  assert.equal(providerOptions.auth.storage,authOptions.storage);
+  assert.equal(reads,1,'the returned widget checks its isolated session');
+  assert.equal(peerMessages.length,0,'the returned widget must not reacquire a login from the opener');
+  assert.equal(document.getElementById('login').hidden,false);
+  assert.ok(!rendered.some(event=>event.value?.action === 'session'));
 }
 
 // Exercise the shipped JS with an isolated signing fixture and a fake DOM. No live student, network or key is used.
@@ -160,18 +197,36 @@ async function checkEntry() {
   assert.equal(otherTab.storage.getItem(key),encoded(token));
   const tag = createHash('sha256').update('ALS-EXIT-V1\n' + code).digest('hex');
 
+  const pendingKey = 'als.public.handoff.v1';
+  const pending = JSON.parse(sessionStorage.getItem(pendingKey));
+  assert.equal(pending.tag,tag);
+  assert.ok(pending.until > Date.now(),'this return tests a still-valid session');
+  const backSnapshot = storage(sessionStorage);
+
   location.hash = '#als-exit='+'f'.repeat(64);
   const unmatched = await boot(sessionStorage);
   assert.equal(unmatched.privateTab,false,'a mismatched return must not sign the student out');
   assert.equal(location.hash,'');
   assert.equal(localStorage.getItem(key),encoded(token));
+  assert.equal(unmatched.storage.getItem(key),encoded(token));
+  assert.equal(JSON.parse(sessionStorage.getItem(pendingKey)).tag,tag,'a mismatch must preserve the legitimate return');
+
+  const expiredSnapshot = storage(sessionStorage);
+  expiredSnapshot.setItem(pendingKey,JSON.stringify({...pending,until:Date.now()-1000}));
+  const timedOut = await boot(expiredSnapshot);
+  assert.equal(timedOut.privateTab,true,'an expired handoff cannot revive a tab login');
+  assert.equal(localStorage.getItem(key),encoded(token),'an expired handoff does not log another tab out');
 
   location.hash = '#als-exit='+tag;
   const returned = await boot(sessionStorage);
   assert.equal(location.hash,'','strip the completed return from the visible address');
   assert.equal(returned.privateTab,true);
   assert.equal(returned.storage.getItem(returned.storageKey),null);
+  await checkReturnedAccountWidget(returned);
   assert.equal(localStorage.getItem(key),null,'a fresh visit must not inherit the departed session');
+  const backAuth = await boot(backSnapshot);
+  assert.equal(backAuth.privateTab,true,'a restored Back snapshot honors the completed logout receipt');
+  assert.equal(backAuth.storage.getItem(backAuth.storageKey),null);
 
   const rotated = encoded(fixtureToken('student-a','session-a',2));
   otherTab.storage.setItem(key,rotated);
