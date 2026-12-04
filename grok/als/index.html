@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; script-src &#x27;self&#x27; &#x27;sha256-B4PlSC5KJtTfiG009PsqhodVCKIxfTOFcUtGsGqNXcA=&#x27; &#x27;sha256-DtLdFHhZyU8JdYpMeOXU9mox+GZjdnUAfYPfUOAkNQk=&#x27;; style-src &#x27;unsafe-inline&#x27;; connect-src https://cmainasvlfdynidabunp.supabase.co https://*.trycloudflare.com; frame-src &#x27;self&#x27; about:; img-src &#x27;self&#x27; data:; media-src &#x27;self&#x27; blob:; base-uri &#x27;none&#x27;; form-action https://*.trycloudflare.com"><link rel="preconnect" href="https://cmainasvlfdynidabunp.supabase.co" crossorigin><link rel="preload" as="script" href="./entry-assets/supabase-fda9d67f80cce407.js"><link rel="preload" as="script" href="./entry-assets/account-a8d1f46d8091a91d.js"><meta name="referrer" content="strict-origin"><title>ALS · 表达课堂</title>
+<meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; script-src &#x27;self&#x27; &#x27;sha256-YUE8vNjFrXGhJ8XYpYzuKl/qtpQf1bYvXDmJL97sz54=&#x27; &#x27;sha256-DtLdFHhZyU8JdYpMeOXU9mox+GZjdnUAfYPfUOAkNQk=&#x27;; style-src &#x27;unsafe-inline&#x27;; connect-src https://cmainasvlfdynidabunp.supabase.co https://*.trycloudflare.com; frame-src &#x27;self&#x27; about:; img-src &#x27;self&#x27; data:; media-src &#x27;self&#x27; blob:; base-uri &#x27;none&#x27;; form-action https://*.trycloudflare.com"><link rel="preconnect" href="https://cmainasvlfdynidabunp.supabase.co" crossorigin><link rel="preload" as="script" href="./entry-assets/supabase-fda9d67f80cce407.js"><link rel="preload" as="script" href="./entry-assets/account-a8d1f46d8091a91d.js"><meta name="referrer" content="strict-origin"><title>ALS · 表达课堂</title>
 <style>:root{color-scheme:dark;font:16px/1.55 system-ui,"PingFang SC",sans-serif;color:#edf5ff;background:#080f1c}
 *{box-sizing:border-box}body{margin:0}button,summary{font:inherit;cursor:pointer}button{color:#e3eef9;background:#172739;border:1px solid #34495e;border-radius:10px;padding:.65rem 1.05rem;line-height:1.4}button:hover:enabled{border-color:#92b8ca}button:disabled{opacity:.47;cursor:default}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #a6cce9;outline-offset:3px}.primary{background:#8cebd6;color:#102d2b;border-color:transparent;font-weight:700}
 [hidden]{display:none!important}.workspace{max-width:1160px;margin:auto;padding:20px clamp(14px,3vw,38px) 28px}header,nav,.meta,.actions,.minor,footer,.brand{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:1rem;border-bottom:1px solid #253347}.brand{font-size:1.3rem;font-weight:700}.brand span{color:#8cebd6;font-size:1.7rem}.brand small{font-size:.88rem;color:#a8bbcb;font-weight:500}nav button,footer button,.minor button{font-size:.83rem;background:none;padding:.4rem .65rem}.cover-wrap{max-width:1080px;margin:2vh auto;padding:0 16px;text-align:center}.cover-wrap iframe{width:100%;height:clamp(340px,66svh,620px);border:1px solid #233b50;border-radius:20px;background:#030712}.cover-wrap button{display:block;width:min(360px,100%);min-height:52px;margin:16px auto}#cover{position:fixed;inset:0;background:#030712;z-index:3;overflow:auto}
@@ -8,6 +8,8 @@
 @media(max-width:750px){#lesson{grid-template-columns:minmax(0,1fr)}.workspace{padding:12px}header{gap:.5rem}nav{gap:.26rem}nav button{padding:.35rem .45rem}.card{padding:16px;border-radius:14px}.actions button{min-height:44px}}
 .interrupted{display:block;margin-top:.65rem;font-size:.8rem;color:#aec0d1}
 nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radius:8px;padding:.4rem;font:inherit;font-size:.83rem}
+
+#drill-material{overflow-x:auto}#drill-material p{margin:.6rem 0}#drill-material table{border-collapse:collapse;margin:.8rem 0;min-width:65%}#drill-material :is(th,td){border:1px solid #41546a;padding:.35rem .6rem;text-align:left}#written-wrap{display:grid;gap:.35rem;margin:1rem 0}#written{width:100%;box-sizing:border-box;resize:vertical;border:1px solid #53708a;border-radius:8px;background:#122032;color:#edf5ff;padding:.65rem;font:inherit}
 </style></head><body>
 <main id="cover" hidden><div class="cover-wrap"><iframe id="orbit" title="ALS 开场动画"></iframe><button id="enter" class="primary">进入学习</button></div></main>
 <div class="workspace" id="work" hidden>
@@ -20,8 +22,10 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   <main id="lesson" hidden><section class="card" aria-labelledby="prompt">
     <div class="meta"><span id="course"></span><span id="step"></span></div>
     <h1 id="prompt" class="als-question"></h1>
+    <div id="drill-material"></div>
+    <label id="written-wrap" hidden>写下表达<textarea id="written" rows="3" maxlength="600" lang="en"></textarea></label>
     <div class="st-key-choice_cards"><div id="choices" role="radiogroup" aria-labelledby="prompt"></div></div>
-    <label class="interrupted"><input type="checkbox" id="interrupted"> 这题中途离开或被打断过</label>
+    <label class="interrupted" id="interruption"><input type="checkbox" id="interrupted"> 这题中途离开或被打断过</label>
     <div class="st-key-answer_actions actions"><button id="send" class="primary">提交首答</button><button id="next">下一题</button></div>
     <div class="minor"><button id="note">＋ 加入错题本</button><button data-go="practice">更多练习设置</button><span id="draft" role="status"></span></div>
   </section><aside class="card review" aria-labelledby="tutor"><h2 id="tutor">ALS 助教</h2>
@@ -30,7 +34,7 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   </aside></main>
   <footer><button id="replay">回看开场动画</button><details><summary>声音与动效</summary><label><input type="checkbox" id="sound" checked>击杀语音</label><label><input type="checkbox" id="motion" checked>连击动画</label></details></footer>
 </div><div id="reward" hidden aria-hidden="true"></div>
-<script type="application/json" id="als-choice-config">{"url":"https://cmainasvlfdynidabunp.supabase.co","key":"sb_publishable_wXq1t1Ynsj9o1qGpU5T3IQ_7M5EC1ZK","intro":"\u003c!DOCTYPE html>\n\u003chtml lang=\"zh-CN\">\n\u003chead>\n\u003cmeta charset=\"utf-8\"/>\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n\u003cstyle>\n  :root {\n    --bg0: #030712;\n    --bg1: #0a1628;\n    --cyan: #22d3ee;\n    --teal: #2dd4bf;\n    --ice: #a5f3fc;\n    --muted: #94a3b8;\n    --glow: rgba(34, 211, 238, 0.45);\n  }\n  * { box-sizing: border-box; margin: 0; padding: 0; }\n  html, body {\n    width: 100%; height: 100%;\n    background: radial-gradient(ellipse at 50% 40%, #0c1a32 0%, var(--bg0) 70%);\n    color: #e2e8f0;\n    font-family: \"IBM Plex Sans\", \"Segoe UI\", system-ui, -apple-system, sans-serif;\n    overflow: hidden;\n  }\n  #wrap {\n    position: relative;\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n  }\n  canvas {\n    position: absolute;\n    inset: 0;\n    width: 100%;\n    height: 100%;\n  }\n  #hud {\n    position: relative;\n    z-index: 2;\n    text-align: center;\n    pointer-events: none;\n    padding: 1.5rem;\n    max-width: 720px;\n  }\n  .eyebrow {\n    font-size: 0.72rem;\n    letter-spacing: 0.42em;\n    text-transform: uppercase;\n    color: var(--teal);\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.9s ease, transform 0.9s ease;\n    margin-bottom: 0.85rem;\n  }\n  .eyebrow.show { opacity: 0.9; transform: none; }\n  h1 {\n    font-weight: 650;\n    font-size: clamp(1.6rem, 4.2vw, 2.55rem);\n    letter-spacing: 0.035em;\n    line-height: 1.2;\n    opacity: 0;\n    transform: translateY(12px);\n    transition: opacity 1s ease, transform 1s ease;\n    text-wrap: balance;\n    text-shadow: 0 0 14px rgba(165,243,252,.55), 0 0 38px var(--glow);\n  }\n  h1.show { opacity: 1; transform: none; }\n  .title-copy { color: #ecfeff; }\n  @supports ((background-clip: text) or (-webkit-background-clip: text)) {\n    .title-copy {\n      background: linear-gradient(110deg, #a5f3fc 0%, #ecfeff 36%, #ffffff 46%, #67e8f9 55%, #ecfeff 65%, #a5f3fc 100%);\n      background-size: 260% 100%;\n      background-position: 100% 50%;\n      -webkit-background-clip: text;\n      background-clip: text;\n      color: transparent;\n    }\n    h1.show .title-copy { animation: title-sweep 2.6s ease-in-out .25s 1 both; }\n  }\n  h1.show { animation: title-glow 4.8s ease-in-out 2; }\n  @keyframes title-sweep {\n    from { background-position: 100% 50%; }\n    to { background-position: 0% 50%; }\n  }\n  @keyframes title-glow {\n    0%, 100% { text-shadow: 0 0 14px rgba(165,243,252,.55), 0 0 38px var(--glow); }\n    50% { text-shadow: 0 0 20px rgba(236,254,255,.85), 0 0 52px rgba(34,211,238,.7); }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    *, *::before, *::after { animation: none !important; transition: none !important; }\n    .title-copy { background-position: 0% 50%; }\n  }\n  h1 .sup {\n    font-size: 0.55em;\n    vertical-align: super;\n    letter-spacing: 0.02em;\n    color: var(--cyan);\n  }\n  .subtitle {\n    margin-top: 0.55rem;\n    font-size: 0.95rem;\n    color: var(--muted);\n    letter-spacing: 0.18em;\n    opacity: 0;\n    transition: opacity 1s ease 0.15s;\n  }\n  .subtitle.show { opacity: 0.85; }\n  .stages {\n    display: flex;\n    justify-content: center;\n    gap: 0.65rem;\n    flex-wrap: wrap;\n    margin-top: 1.75rem;\n    opacity: 0;\n    transform: translateY(10px);\n    transition: opacity 0.9s ease, transform 0.9s ease;\n  }\n  .stages.show { opacity: 1; transform: none; }\n  .stage {\n    border: 1px solid rgba(34, 211, 238, 0.35);\n    background: rgba(8, 20, 40, 0.55);\n    backdrop-filter: blur(4px);\n    border-radius: 999px;\n    padding: 0.38rem 0.9rem;\n    font-size: 0.78rem;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    color: var(--ice);\n    box-shadow: 0 0 16px rgba(34, 211, 238, 0.12);\n  }\n  .stage {\n    opacity: 0.52;\n    transition: opacity 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease, transform 0.45s ease;\n  }\n  .stage.lit {\n    opacity: 1;\n    border-color: rgba(34, 211, 238, 0.9);\n    box-shadow: 0 0 22px rgba(34, 211, 238, 0.34), inset 0 0 12px rgba(34, 211, 238, 0.08);\n    transform: translateY(-2px);\n  }\n  .stage span {\n    display: block;\n    font-size: 0.65rem;\n    letter-spacing: 0.08em;\n    color: var(--muted);\n    text-transform: none;\n    margin-top: 0.12rem;\n  }\n  .frames {\n    margin-top: 1.35rem;\n    display: flex;\n    justify-content: center;\n    gap: 0.45rem;\n    flex-wrap: wrap;\n    opacity: 0;\n    transition: opacity 0.9s ease;\n  }\n  .frames.show { opacity: 1; }\n  .frame {\n    width: 2.1rem;\n    height: 2.1rem;\n    border-radius: 50%;\n    border: 1px solid rgba(45, 212, 191, 0.5);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    font-size: 0.72rem;\n    font-weight: 500;\n    color: var(--teal);\n    box-shadow: 0 0 12px rgba(45, 212, 191, 0.18);\n    background: rgba(6, 18, 32, 0.6);\n    opacity: 0.45;\n    transform: scale(0.92);\n    transition: opacity 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;\n  }\n  .frame.lit {\n    opacity: 1;\n    transform: scale(1);\n    background: rgba(6, 35, 48, 0.84);\n    box-shadow: 0 0 20px rgba(45, 212, 191, 0.42);\n  }\n  .cta {\n    margin-top: 1.8rem;\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.8s ease, transform 0.8s ease;\n    pointer-events: auto;\n  }\n  .cta.show { opacity: 1; transform: none; }\n  .cta-btn {\n    pointer-events: auto;\n    cursor: pointer;\n    border: 1px solid var(--cyan);\n    background: linear-gradient(180deg, rgba(34,211,238,0.18), rgba(34,211,238,0.05));\n    color: var(--ice);\n    font: inherit;\n    letter-spacing: 0.28em;\n    text-transform: uppercase;\n    font-size: 0.78rem;\n    padding: 0.72rem 1.6rem;\n    border-radius: 2px;\n    box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);\n  }\n  .cta-btn:hover {\n    background: linear-gradient(180deg, rgba(34,211,238,0.28), rgba(34,211,238,0.1));\n  }\n  .controls {\n    position: absolute;\n    top: 14px;\n    right: 16px;\n    z-index: 3;\n    display: flex;\n    gap: 0.5rem;\n    align-items: center;\n  }\n  .ghost {\n    pointer-events: auto;\n    cursor: pointer;\n    background: linear-gradient(180deg, rgba(34,211,238,0.22), rgba(34,211,238,0.08));\n    border: 1px solid var(--cyan);\n    color: var(--ice);\n    font: inherit;\n    font-size: 0.95rem;\n    font-weight: 650;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    padding: 0.7rem 1.25rem;\n    border-radius: 4px;\n    box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);\n  }\n  .ghost:hover { border-color: var(--ice); color: #fff; background: linear-gradient(180deg, rgba(34,211,238,0.35), rgba(34,211,238,0.14)); }\n  .check {\n    display: flex;\n    align-items: center;\n    gap: 0.35rem;\n    font-size: 0.7rem;\n    color: var(--muted);\n    letter-spacing: 0.04em;\n    pointer-events: auto;\n    cursor: pointer;\n    user-select: none;\n  }\n  .check input { accent-color: var(--cyan); cursor: pointer; }\n  .fine {\n    position: absolute;\n    bottom: 14px;\n    left: 0;\n    right: 0;\n    text-align: center;\n    font-size: 0.68rem;\n    letter-spacing: 0.22em;\n    color: rgba(148,163,184,0.55);\n    z-index: 2;\n  }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cdiv id=\"wrap\">\n  \u003ccanvas id=\"c\">\u003c/canvas>\n  \u003cdiv class=\"controls\">\n    \u003cbutton class=\"ghost\" id=\"skip\" type=\"button\">直接练习\u003c/button>\n  \u003c/div>\n  \u003cdiv id=\"hud\">\n    \u003cdiv class=\"eyebrow\" id=\"eyebrow\">Scientific Expression · Closed Loop\u003c/div>\n    \u003ch1 id=\"title\">\u003cspan class=\"title-copy\">AI Adaptive Learning System\u003c/span>\u003c/h1>\n    \u003cdiv class=\"subtitle\" id=\"sub\">中考 · 高考 · 从理解走向独立表达\u003c/div>\n    \u003cdiv class=\"stages\" id=\"stages\">\n      \u003cdiv class=\"stage\">Recognize\u003cspan>识别\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Repair\u003cspan>修复\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Rebuild\u003cspan>重建\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Vary\u003cspan>变换\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Transfer\u003cspan>迁移\u003c/span>\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"frames\" id=\"frames\">\n      \u003cdiv class=\"frame\">F1\u003c/div>\n      \u003cdiv class=\"frame\">F2\u003c/div>\n      \u003cdiv class=\"frame\">F3\u003c/div>\n      \u003cdiv class=\"frame\">F4\u003c/div>\n      \u003cdiv class=\"frame\">F5\u003c/div>\n      \u003cdiv class=\"frame\">F6\u003c/div>\n      \u003cdiv class=\"frame\">F7\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"cta\" id=\"cta\">\n      \u003cbutton class=\"cta-btn\" id=\"begin\" type=\"button\">进入学习\u003c/button>\n    \u003c/div>\n  \u003c/div>\n  \u003cdiv class=\"fine\" id=\"fine\">RECOGNIZE · REPAIR · REBUILD · VARY · TRANSFER\u003c/div>\n\u003c/div>\n\u003cscript>\n(function () {\n  // HARD: no auto-advance. No setTimeout→done, no end-of-cinematic signal,\n  // no localStorage read on load, no ?intro=done navigation.\n  const STAGE_ONSETS = [2.8, 3.4, 4.0, 4.6, 5.2];\n  const FRAME_ONSETS = [6.9, 7.3, 7.7, 8.1, 8.5, 8.9, 9.3];\n  const reducedMotion = window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n\n  function signal() {\n    try {\n      const doc = window.parent.document;\n      const target = doc.querySelector(\"#als-startup-cover > button\")\n          || doc.querySelector(\"#cover:not([hidden]) #enter\")\n          || doc.querySelector(\".st-key-intro_enter_practice button\");\n      if (target) { target.click(); return; }\n    } catch (e) {}\n    document.getElementById(\"fine\").textContent = \"请点击动画下方的「进入学习」\";\n  }\n  document.getElementById(\"skip\").addEventListener(\"click\", signal);\n  document.getElementById(\"begin\").addEventListener(\"click\", signal);\n\n  const canvas = document.getElementById(\"c\");\n  const ctx = canvas.getContext(\"2d\");\n  const stageEls = Array.from(document.querySelectorAll(\".stage\"));\n  const frameEls = Array.from(document.querySelectorAll(\".frame\"));\n  let W, H, cx, cy, dpr;\n  function resize() {\n    dpr = Math.min(window.devicePixelRatio || 1, 2);\n    W = canvas.clientWidth;\n    H = canvas.clientHeight;\n    canvas.width = Math.floor(W * dpr);\n    canvas.height = Math.floor(H * dpr);\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    cx = W / 2;\n    cy = H / 2 - 10;\n  }\n  resize();\n  window.addEventListener(\"resize\", resize);\n\n  const stars = Array.from({ length: 190 }, () => ({\n    x: Math.random(),\n    y: Math.random(),\n    z: 0.2 + Math.random() * 0.8,\n    a: 0.25 + Math.random() * 0.75,\n    tw: Math.random() * Math.PI * 2,\n    vx: 0.0015 + Math.random() * 0.004,\n    vy: (Math.random() - 0.5) * 0.0008,\n  }));\n  const orbiters = Array.from({ length: 18 }, (_, i) => ({\n    angle: (i / 18) * Math.PI * 2,\n    radius: 78 + (i % 3) * 50,\n    speed: 0.18 + (i % 5) * 0.035,\n    size: 1 + (i % 3) * 0.55,\n    phase: i * 0.7,\n  }));\n  const stages = [\n    { label: \"Recognize\", angle: -Math.PI / 2 },\n    { label: \"Repair\", angle: -Math.PI / 2 + (2 * Math.PI) / 5 },\n    { label: \"Rebuild\", angle: -Math.PI / 2 + (4 * Math.PI) / 5 },\n    { label: \"Vary\", angle: -Math.PI / 2 + (6 * Math.PI) / 5 },\n    { label: \"Transfer\", angle: -Math.PI / 2 + (8 * Math.PI) / 5 },\n  ];\n  const frames = [\"F1\", \"F2\", \"F3\", \"F4\", \"F5\", \"F6\", \"F7\"];\n  const t0 = performance.now();\n  let lastStage = -1;\n  let lastFrame = -1;\n\n  function ease(t) {\n    return t \u003c 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;\n  }\n  function clamp01(x) { return Math.max(0, Math.min(1, x)); }\n  function revealAt(t, onset, duration) { return ease(clamp01((t - onset) / duration)); }\n\n  function draw(now) {\n    const t = reducedMotion ? 12.8 : (now - t0) / 1000;\n    ctx.clearRect(0, 0, W, H);\n\n    // Slow parallax nebula keeps the scene alive even between reveals.\n    const drift = Math.sin(t * 0.16) * 18;\n    const g = ctx.createRadialGradient(cx + drift, cy, 20, cx, cy, Math.max(W, H) * 0.58);\n    g.addColorStop(0, \"rgba(34,211,238,0.09)\");\n    g.addColorStop(0.45, \"rgba(14,116,144,0.045)\");\n    g.addColorStop(1, \"rgba(0,0,0,0)\");\n    ctx.fillStyle = g;\n    ctx.fillRect(0, 0, W, H);\n\n    // Drifting starfield: each star has a distinct parallax speed and twinkle.\n    const starIn = clamp01(t / 1.1);\n    for (const s of stars) {\n      const x = ((s.x + t * s.vx) % 1) * W;\n      const y = ((s.y + t * s.vy + 1) % 1) * H;\n      const tw = 0.56 + 0.44 * Math.sin(now / 620 + s.tw);\n      const size = 0.45 + s.z * 1.35;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(165,243,252,\" + (s.a * tw * starIn) + \")\";\n      ctx.arc(x, y, size, 0, Math.PI * 2);\n      ctx.fill();\n    }\n\n    const spin = t * 0.31;\n    const ringIn = revealAt(t, 0.15, 1.25);\n    const pulse = 1 + Math.sin(t * 2.05) * 0.035;\n    function ring(r, a, dash, phase) {\n      const breathing = 1 + Math.sin(t * 1.65 + phase) * 0.018;\n      ctx.beginPath();\n      ctx.strokeStyle = \"rgba(34,211,238,\" + (a * ringIn * (0.84 + 0.16 * Math.sin(t * 2.2 + phase))) + \")\";\n      ctx.lineWidth = 1;\n      if (dash) ctx.setLineDash(dash);\n      else ctx.setLineDash([]);\n      ctx.arc(cx, cy, r * breathing * pulse, 0, Math.PI * 2);\n      ctx.stroke();\n      ctx.setLineDash([]);\n    }\n    ring(78, 0.29, null, 0.1);\n    ring(128, 0.38, [3, 6], 0.8);\n    ring(178, 0.25, [1, 5], 1.5);\n    ring(228, 0.17, null, 2.2);\n\n    // Orbiting particles and rotating tick marks provide continuous motion.\n    for (const p of orbiters) {\n      const a = p.angle + spin * p.speed / 0.31 + Math.sin(t * 0.4 + p.phase) * 0.04;\n      const r = p.radius + Math.sin(t * 1.3 + p.phase) * 3;\n      const x = cx + Math.cos(a) * r;\n      const y = cy + Math.sin(a) * r;\n      const alpha = ringIn * (0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.4 + p.phase)));\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(45,212,191,\" + alpha + \")\";\n      ctx.shadowColor = \"rgba(45,212,191,0.55)\";\n      ctx.shadowBlur = 7;\n      ctx.arc(x, y, p.size, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n    }\n    ctx.save();\n    ctx.translate(cx, cy);\n    ctx.rotate(spin);\n    ctx.beginPath();\n    ctx.strokeStyle = \"rgba(45,212,191,\" + (0.66 * ringIn) + \")\";\n    ctx.lineWidth = 1.5;\n    ctx.arc(0, 0, 128, -0.24, 0.58);\n    ctx.stroke();\n    ctx.restore();\n\n    // Stage nodes light in sequence: Recognize → Repair → Rebuild → Vary → Transfer.\n    let activeStage = -1;\n    stages.forEach((s, i) => {\n      const reveal = revealAt(t, STAGE_ONSETS[i], 0.48);\n      if (reveal > 0.01) activeStage = i;\n      const ang = s.angle + spin * 0.13;\n      const r = 128;\n      const x = cx + Math.cos(ang) * r;\n      const y = cy + Math.sin(ang) * r;\n      const localPulse = 0.66 + 0.34 * Math.sin(now / 300 + i);\n      const isLive = t >= STAGE_ONSETS[i] && t \u003c STAGE_ONSETS[i] + 1.4;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(34,211,238,\" + (0.2 * ringIn + 0.72 * reveal * localPulse) + \")\";\n      ctx.shadowColor = \"rgba(34,211,238,0.8)\";\n      ctx.shadowBlur = isLive ? 22 : 10;\n      ctx.arc(x, y, isLive ? 5 : 3.4, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n      ctx.beginPath();\n      ctx.strokeStyle = \"rgba(34,211,238,\" + (0.2 * ringIn + 0.35 * reveal) + \")\";\n      ctx.arc(x, y, isLive ? 14 + Math.sin(t * 5) * 2 : 9, 0, Math.PI * 2);\n      ctx.stroke();\n    });\n    if (activeStage !== lastStage) {\n      for (let i = 0; i \u003c= activeStage; i++) stageEls[i].classList.add(\"lit\");\n      lastStage = activeStage;\n    }\n\n    // F1–F7 build one by one on the outer ring.\n    let activeFrame = -1;\n    frames.forEach((f, i) => {\n      const reveal = revealAt(t, FRAME_ONSETS[i], 0.38);\n      if (reveal > 0.01) activeFrame = i;\n      const ang = -Math.PI / 2 + (i / frames.length) * Math.PI * 2 + spin * 0.08;\n      const r = 178;\n      const x = cx + Math.cos(ang) * r;\n      const y = cy + Math.sin(ang) * r;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(45,212,191,\" + (0.18 * ringIn + 0.84 * reveal) + \")\";\n      ctx.shadowColor = \"rgba(45,212,191,0.75)\";\n      ctx.shadowBlur = reveal > 0.5 ? 15 : 5;\n      ctx.arc(x, y, reveal > 0.6 ? 4 : 2.8, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n      if (reveal > 0.02) {\n        ctx.beginPath();\n        ctx.strokeStyle = \"rgba(45,212,191,\" + (0.3 * reveal) + \")\";\n        ctx.arc(x, y, 9 + (1 - reveal) * 16, 0, Math.PI * 2);\n        ctx.stroke();\n      }\n    });\n    if (activeFrame !== lastFrame) {\n      for (let i = 0; i \u003c= activeFrame; i++) frameEls[i].classList.add(\"lit\");\n      lastFrame = activeFrame;\n    }\n\n    // Bright core and ripple pulses anchor the sequence.\n    const coreA = clamp01(t / 1.2);\n    const corePulse = 1 + Math.sin(t * 3.1) * 0.18;\n    ctx.beginPath();\n    ctx.fillStyle = \"rgba(165,243,252,\" + (0.95 * coreA) + \")\";\n    ctx.shadowColor = \"rgba(34,211,238,0.85)\";\n    ctx.shadowBlur = 20;\n    ctx.arc(cx, cy, 3.2 * corePulse, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.shadowBlur = 0;\n    ctx.beginPath();\n    ctx.strokeStyle = \"rgba(34,211,238,\" + (0.42 * coreA) + \")\";\n    ctx.arc(cx, cy, 14 + Math.sin(t * 2.8) * 2, 0, Math.PI * 2);\n    ctx.stroke();\n\n    // Product identity leads; all seven frames receive equal emphasis later.\n    if (t > 0.2) document.getElementById(\"eyebrow\").classList.add(\"show\");\n    if (t > 0.45) document.getElementById(\"title\").classList.add(\"show\");\n    if (t > 1.0) document.getElementById(\"sub\").classList.add(\"show\");\n    if (t > 2.1) document.getElementById(\"stages\").classList.add(\"show\");\n    if (t > 6.5) document.getElementById(\"frames\").classList.add(\"show\");\n    if (t > 3.0) document.getElementById(\"cta\").classList.add(\"show\");\n\n    // Hold forever on completed cinematic. NO setTimeout, NO signal(done).\n    // Only an explicit entry button click can finish intro.\n    if (!reducedMotion) requestAnimationFrame(draw);\n  }\n  requestAnimationFrame(draw);\n})();\n\u003c/script>\n\u003c/body>\n\u003c/html>\n","account":"\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\u003cstyle>:root{font:14px/1.6 -apple-system,BlinkMacSystemFont,\"PingFang SC\",sans-serif;color:#dce6f1;background:transparent}*{box-sizing:border-box}body{margin:0}section{padding:14px;border:1px solid #304354;border-radius:12px;background:#10202e}strong{font-size:16px}p{margin:6px 0;color:#a4b5c5;font-size:12px}label{display:block;margin:10px 0;font-size:12px}input{display:block;width:100%;padding:10px;margin-top:3px;border:1px solid #3b5268;border-radius:7px;background:#0b1722;color:#eff6fc;font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:10px 14px;background:#9cdbd4;color:#132c32;font:inherit}button:disabled{opacity:.5}#connected{display:flex;align-items:center;justify-content:space-between;gap:10px}#logout{font-size:11px;background:#253b4c;color:#c7d7e7;padding:6px 10px}#status{white-space:pre-wrap}[hidden]{display:none!important}\n\u003c/style>\u003ctitle>连接聚光账号\u003c/title>\u003cscript src=\"./entry-assets/supabase-fda9d67f80cce407.js\" defer>\u003c/script>\u003cscript src=\"./entry-assets/account-a8d1f46d8091a91d.js\" defer>\u003c/script>\u003c/head>\u003cbody>\n\u003csection aria-label=\"聚光账号连接\">\u003cdiv id=\"connected\" hidden>\u003cspan id=\"identity\">\u003c/span>\u003cbutton id=\"logout\" type=\"button\">退出此ALS账号\u003c/button>\u003c/div>\n\u003cform id=\"login\">\u003cstrong>连接你的聚光学习记录\u003c/strong>\u003cp>使用聚光单词的账号。登录后自动接收词汇练习记录。\u003c/p>\u003clabel>邮箱\u003cinput id=\"email\" type=\"email\" autocomplete=\"username\" required>\u003c/label>\u003clabel>密码\u003cinput id=\"password\" type=\"password\" autocomplete=\"current-password\" required>\u003c/label>\u003cbutton id=\"submit\" disabled type=\"submit\">登录并连接\u003c/button>\u003c/form>\n\u003cp id=\"status\" role=\"status\">正在检查账号连接…\u003c/p>\u003c/section>\u003c/body>\u003c/html>\n","spotlight":"https://andywillbeback.github.io","pin":{"kty":"EC","crv":"P-256","x":"Q82AzhSLx-7WTauXm1Ik8J2p5vUjUBgqi6Jw6uxVOc8","y":"sjflwf-2nU_35hRTx2MVc4ALRoqbpaVsxcfhrPeLVbA"}}</script>
+<script type="application/json" id="als-choice-config">{"url":"https://cmainasvlfdynidabunp.supabase.co","key":"sb_publishable_wXq1t1Ynsj9o1qGpU5T3IQ_7M5EC1ZK","intro":"\u003c!DOCTYPE html>\n\u003chtml lang=\"zh-CN\">\n\u003chead>\n\u003cmeta charset=\"utf-8\"/>\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n\u003cstyle>\n  :root {\n    --bg0: #030712;\n    --bg1: #0a1628;\n    --cyan: #22d3ee;\n    --teal: #2dd4bf;\n    --ice: #a5f3fc;\n    --muted: #94a3b8;\n    --glow: rgba(34, 211, 238, 0.45);\n  }\n  * { box-sizing: border-box; margin: 0; padding: 0; }\n  html, body {\n    width: 100%; height: 100%;\n    background: radial-gradient(ellipse at 50% 40%, #0c1a32 0%, var(--bg0) 70%);\n    color: #e2e8f0;\n    font-family: \"IBM Plex Sans\", \"Segoe UI\", system-ui, -apple-system, sans-serif;\n    overflow: hidden;\n  }\n  #wrap {\n    position: relative;\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n  }\n  canvas {\n    position: absolute;\n    inset: 0;\n    width: 100%;\n    height: 100%;\n  }\n  #hud {\n    position: relative;\n    z-index: 2;\n    text-align: center;\n    pointer-events: none;\n    padding: 1.5rem;\n    max-width: 720px;\n  }\n  .eyebrow {\n    font-size: 0.72rem;\n    letter-spacing: 0.42em;\n    text-transform: uppercase;\n    color: var(--teal);\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.9s ease, transform 0.9s ease;\n    margin-bottom: 0.85rem;\n  }\n  .eyebrow.show { opacity: 0.9; transform: none; }\n  h1 {\n    font-weight: 650;\n    font-size: clamp(1.6rem, 4.2vw, 2.55rem);\n    letter-spacing: 0.035em;\n    line-height: 1.2;\n    opacity: 0;\n    transform: translateY(12px);\n    transition: opacity 1s ease, transform 1s ease;\n    text-wrap: balance;\n    text-shadow: 0 0 14px rgba(165,243,252,.55), 0 0 38px var(--glow);\n  }\n  h1.show { opacity: 1; transform: none; }\n  .title-copy { color: #ecfeff; }\n  @supports ((background-clip: text) or (-webkit-background-clip: text)) {\n    .title-copy {\n      background: linear-gradient(110deg, #a5f3fc 0%, #ecfeff 36%, #ffffff 46%, #67e8f9 55%, #ecfeff 65%, #a5f3fc 100%);\n      background-size: 260% 100%;\n      background-position: 100% 50%;\n      -webkit-background-clip: text;\n      background-clip: text;\n      color: transparent;\n    }\n    h1.show .title-copy { animation: title-sweep 2.6s ease-in-out .25s 1 both; }\n  }\n  h1.show { animation: title-glow 4.8s ease-in-out 2; }\n  @keyframes title-sweep {\n    from { background-position: 100% 50%; }\n    to { background-position: 0% 50%; }\n  }\n  @keyframes title-glow {\n    0%, 100% { text-shadow: 0 0 14px rgba(165,243,252,.55), 0 0 38px var(--glow); }\n    50% { text-shadow: 0 0 20px rgba(236,254,255,.85), 0 0 52px rgba(34,211,238,.7); }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    *, *::before, *::after { animation: none !important; transition: none !important; }\n    .title-copy { background-position: 0% 50%; }\n  }\n  h1 .sup {\n    font-size: 0.55em;\n    vertical-align: super;\n    letter-spacing: 0.02em;\n    color: var(--cyan);\n  }\n  .subtitle {\n    margin-top: 0.55rem;\n    font-size: 0.95rem;\n    color: var(--muted);\n    letter-spacing: 0.18em;\n    opacity: 0;\n    transition: opacity 1s ease 0.15s;\n  }\n  .subtitle.show { opacity: 0.85; }\n  .stages {\n    display: flex;\n    justify-content: center;\n    gap: 0.65rem;\n    flex-wrap: wrap;\n    margin-top: 1.75rem;\n    opacity: 0;\n    transform: translateY(10px);\n    transition: opacity 0.9s ease, transform 0.9s ease;\n  }\n  .stages.show { opacity: 1; transform: none; }\n  .stage {\n    border: 1px solid rgba(34, 211, 238, 0.35);\n    background: rgba(8, 20, 40, 0.55);\n    backdrop-filter: blur(4px);\n    border-radius: 999px;\n    padding: 0.38rem 0.9rem;\n    font-size: 0.78rem;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    color: var(--ice);\n    box-shadow: 0 0 16px rgba(34, 211, 238, 0.12);\n  }\n  .stage {\n    opacity: 0.52;\n    transition: opacity 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease, transform 0.45s ease;\n  }\n  .stage.lit {\n    opacity: 1;\n    border-color: rgba(34, 211, 238, 0.9);\n    box-shadow: 0 0 22px rgba(34, 211, 238, 0.34), inset 0 0 12px rgba(34, 211, 238, 0.08);\n    transform: translateY(-2px);\n  }\n  .stage span {\n    display: block;\n    font-size: 0.65rem;\n    letter-spacing: 0.08em;\n    color: var(--muted);\n    text-transform: none;\n    margin-top: 0.12rem;\n  }\n  .frames {\n    margin-top: 1.35rem;\n    display: flex;\n    justify-content: center;\n    gap: 0.45rem;\n    flex-wrap: wrap;\n    opacity: 0;\n    transition: opacity 0.9s ease;\n  }\n  .frames.show { opacity: 1; }\n  .frame {\n    width: 2.1rem;\n    height: 2.1rem;\n    border-radius: 50%;\n    border: 1px solid rgba(45, 212, 191, 0.5);\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    font-size: 0.72rem;\n    font-weight: 500;\n    color: var(--teal);\n    box-shadow: 0 0 12px rgba(45, 212, 191, 0.18);\n    background: rgba(6, 18, 32, 0.6);\n    opacity: 0.45;\n    transform: scale(0.92);\n    transition: opacity 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;\n  }\n  .frame.lit {\n    opacity: 1;\n    transform: scale(1);\n    background: rgba(6, 35, 48, 0.84);\n    box-shadow: 0 0 20px rgba(45, 212, 191, 0.42);\n  }\n  .cta {\n    margin-top: 1.8rem;\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.8s ease, transform 0.8s ease;\n    pointer-events: auto;\n  }\n  .cta.show { opacity: 1; transform: none; }\n  .cta-btn {\n    pointer-events: auto;\n    cursor: pointer;\n    border: 1px solid var(--cyan);\n    background: linear-gradient(180deg, rgba(34,211,238,0.18), rgba(34,211,238,0.05));\n    color: var(--ice);\n    font: inherit;\n    letter-spacing: 0.28em;\n    text-transform: uppercase;\n    font-size: 0.78rem;\n    padding: 0.72rem 1.6rem;\n    border-radius: 2px;\n    box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);\n  }\n  .cta-btn:hover {\n    background: linear-gradient(180deg, rgba(34,211,238,0.28), rgba(34,211,238,0.1));\n  }\n  .controls {\n    position: absolute;\n    top: 14px;\n    right: 16px;\n    z-index: 3;\n    display: flex;\n    gap: 0.5rem;\n    align-items: center;\n  }\n  .ghost {\n    pointer-events: auto;\n    cursor: pointer;\n    background: linear-gradient(180deg, rgba(34,211,238,0.22), rgba(34,211,238,0.08));\n    border: 1px solid var(--cyan);\n    color: var(--ice);\n    font: inherit;\n    font-size: 0.95rem;\n    font-weight: 650;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    padding: 0.7rem 1.25rem;\n    border-radius: 4px;\n    box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);\n  }\n  .ghost:hover { border-color: var(--ice); color: #fff; background: linear-gradient(180deg, rgba(34,211,238,0.35), rgba(34,211,238,0.14)); }\n  .check {\n    display: flex;\n    align-items: center;\n    gap: 0.35rem;\n    font-size: 0.7rem;\n    color: var(--muted);\n    letter-spacing: 0.04em;\n    pointer-events: auto;\n    cursor: pointer;\n    user-select: none;\n  }\n  .check input { accent-color: var(--cyan); cursor: pointer; }\n  .fine {\n    position: absolute;\n    bottom: 14px;\n    left: 0;\n    right: 0;\n    text-align: center;\n    font-size: 0.68rem;\n    letter-spacing: 0.22em;\n    color: rgba(148,163,184,0.55);\n    z-index: 2;\n  }\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cdiv id=\"wrap\">\n  \u003ccanvas id=\"c\">\u003c/canvas>\n  \u003cdiv class=\"controls\">\n    \u003cbutton class=\"ghost\" id=\"skip\" type=\"button\">直接练习\u003c/button>\n  \u003c/div>\n  \u003cdiv id=\"hud\">\n    \u003cdiv class=\"eyebrow\" id=\"eyebrow\">Scientific Expression · Closed Loop\u003c/div>\n    \u003ch1 id=\"title\">\u003cspan class=\"title-copy\">AI Adaptive Learning System\u003c/span>\u003c/h1>\n    \u003cdiv class=\"subtitle\" id=\"sub\">中考 · 高考 · 从理解走向独立表达\u003c/div>\n    \u003cdiv class=\"stages\" id=\"stages\">\n      \u003cdiv class=\"stage\">Recognize\u003cspan>识别\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Repair\u003cspan>修复\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Rebuild\u003cspan>重建\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Vary\u003cspan>变换\u003c/span>\u003c/div>\n      \u003cdiv class=\"stage\">Transfer\u003cspan>迁移\u003c/span>\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"frames\" id=\"frames\">\n      \u003cdiv class=\"frame\">F1\u003c/div>\n      \u003cdiv class=\"frame\">F2\u003c/div>\n      \u003cdiv class=\"frame\">F3\u003c/div>\n      \u003cdiv class=\"frame\">F4\u003c/div>\n      \u003cdiv class=\"frame\">F5\u003c/div>\n      \u003cdiv class=\"frame\">F6\u003c/div>\n      \u003cdiv class=\"frame\">F7\u003c/div>\n    \u003c/div>\n    \u003cdiv class=\"cta\" id=\"cta\">\n      \u003cbutton class=\"cta-btn\" id=\"begin\" type=\"button\">进入学习\u003c/button>\n    \u003c/div>\n  \u003c/div>\n  \u003cdiv class=\"fine\" id=\"fine\">RECOGNIZE · REPAIR · REBUILD · VARY · TRANSFER\u003c/div>\n\u003c/div>\n\u003cscript>\n(function () {\n  // HARD: no auto-advance. No setTimeout→done, no end-of-cinematic signal,\n  // no localStorage read on load, no ?intro=done navigation.\n  const STAGE_ONSETS = [2.8, 3.4, 4.0, 4.6, 5.2];\n  const FRAME_ONSETS = [6.9, 7.3, 7.7, 8.1, 8.5, 8.9, 9.3];\n  const reducedMotion = window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n\n  function signal() {\n    try {\n      const doc = window.parent.document;\n      const target = doc.querySelector(\"#als-startup-cover > button\")\n          || doc.querySelector(\"#cover:not([hidden]) #enter\")\n          || doc.querySelector(\".st-key-intro_enter_practice button\");\n      if (target) { target.click(); return; }\n    } catch (e) {}\n    document.getElementById(\"fine\").textContent = \"请点击动画下方的「进入学习」\";\n  }\n  document.getElementById(\"skip\").addEventListener(\"click\", signal);\n  document.getElementById(\"begin\").addEventListener(\"click\", signal);\n\n  const canvas = document.getElementById(\"c\");\n  const ctx = canvas.getContext(\"2d\");\n  const stageEls = Array.from(document.querySelectorAll(\".stage\"));\n  const frameEls = Array.from(document.querySelectorAll(\".frame\"));\n  let W, H, cx, cy, dpr;\n  function resize() {\n    dpr = Math.min(window.devicePixelRatio || 1, 2);\n    W = canvas.clientWidth;\n    H = canvas.clientHeight;\n    canvas.width = Math.floor(W * dpr);\n    canvas.height = Math.floor(H * dpr);\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    cx = W / 2;\n    cy = H / 2 - 10;\n  }\n  resize();\n  window.addEventListener(\"resize\", resize);\n\n  const stars = Array.from({ length: 190 }, () => ({\n    x: Math.random(),\n    y: Math.random(),\n    z: 0.2 + Math.random() * 0.8,\n    a: 0.25 + Math.random() * 0.75,\n    tw: Math.random() * Math.PI * 2,\n    vx: 0.0015 + Math.random() * 0.004,\n    vy: (Math.random() - 0.5) * 0.0008,\n  }));\n  const orbiters = Array.from({ length: 18 }, (_, i) => ({\n    angle: (i / 18) * Math.PI * 2,\n    radius: 78 + (i % 3) * 50,\n    speed: 0.18 + (i % 5) * 0.035,\n    size: 1 + (i % 3) * 0.55,\n    phase: i * 0.7,\n  }));\n  const stages = [\n    { label: \"Recognize\", angle: -Math.PI / 2 },\n    { label: \"Repair\", angle: -Math.PI / 2 + (2 * Math.PI) / 5 },\n    { label: \"Rebuild\", angle: -Math.PI / 2 + (4 * Math.PI) / 5 },\n    { label: \"Vary\", angle: -Math.PI / 2 + (6 * Math.PI) / 5 },\n    { label: \"Transfer\", angle: -Math.PI / 2 + (8 * Math.PI) / 5 },\n  ];\n  const frames = [\"F1\", \"F2\", \"F3\", \"F4\", \"F5\", \"F6\", \"F7\"];\n  const t0 = performance.now();\n  let lastStage = -1;\n  let lastFrame = -1;\n\n  function ease(t) {\n    return t \u003c 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;\n  }\n  function clamp01(x) { return Math.max(0, Math.min(1, x)); }\n  function revealAt(t, onset, duration) { return ease(clamp01((t - onset) / duration)); }\n\n  function draw(now) {\n    const t = reducedMotion ? 12.8 : (now - t0) / 1000;\n    ctx.clearRect(0, 0, W, H);\n\n    // Slow parallax nebula keeps the scene alive even between reveals.\n    const drift = Math.sin(t * 0.16) * 18;\n    const g = ctx.createRadialGradient(cx + drift, cy, 20, cx, cy, Math.max(W, H) * 0.58);\n    g.addColorStop(0, \"rgba(34,211,238,0.09)\");\n    g.addColorStop(0.45, \"rgba(14,116,144,0.045)\");\n    g.addColorStop(1, \"rgba(0,0,0,0)\");\n    ctx.fillStyle = g;\n    ctx.fillRect(0, 0, W, H);\n\n    // Drifting starfield: each star has a distinct parallax speed and twinkle.\n    const starIn = clamp01(t / 1.1);\n    for (const s of stars) {\n      const x = ((s.x + t * s.vx) % 1) * W;\n      const y = ((s.y + t * s.vy + 1) % 1) * H;\n      const tw = 0.56 + 0.44 * Math.sin(now / 620 + s.tw);\n      const size = 0.45 + s.z * 1.35;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(165,243,252,\" + (s.a * tw * starIn) + \")\";\n      ctx.arc(x, y, size, 0, Math.PI * 2);\n      ctx.fill();\n    }\n\n    const spin = t * 0.31;\n    const ringIn = revealAt(t, 0.15, 1.25);\n    const pulse = 1 + Math.sin(t * 2.05) * 0.035;\n    function ring(r, a, dash, phase) {\n      const breathing = 1 + Math.sin(t * 1.65 + phase) * 0.018;\n      ctx.beginPath();\n      ctx.strokeStyle = \"rgba(34,211,238,\" + (a * ringIn * (0.84 + 0.16 * Math.sin(t * 2.2 + phase))) + \")\";\n      ctx.lineWidth = 1;\n      if (dash) ctx.setLineDash(dash);\n      else ctx.setLineDash([]);\n      ctx.arc(cx, cy, r * breathing * pulse, 0, Math.PI * 2);\n      ctx.stroke();\n      ctx.setLineDash([]);\n    }\n    ring(78, 0.29, null, 0.1);\n    ring(128, 0.38, [3, 6], 0.8);\n    ring(178, 0.25, [1, 5], 1.5);\n    ring(228, 0.17, null, 2.2);\n\n    // Orbiting particles and rotating tick marks provide continuous motion.\n    for (const p of orbiters) {\n      const a = p.angle + spin * p.speed / 0.31 + Math.sin(t * 0.4 + p.phase) * 0.04;\n      const r = p.radius + Math.sin(t * 1.3 + p.phase) * 3;\n      const x = cx + Math.cos(a) * r;\n      const y = cy + Math.sin(a) * r;\n      const alpha = ringIn * (0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.4 + p.phase)));\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(45,212,191,\" + alpha + \")\";\n      ctx.shadowColor = \"rgba(45,212,191,0.55)\";\n      ctx.shadowBlur = 7;\n      ctx.arc(x, y, p.size, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n    }\n    ctx.save();\n    ctx.translate(cx, cy);\n    ctx.rotate(spin);\n    ctx.beginPath();\n    ctx.strokeStyle = \"rgba(45,212,191,\" + (0.66 * ringIn) + \")\";\n    ctx.lineWidth = 1.5;\n    ctx.arc(0, 0, 128, -0.24, 0.58);\n    ctx.stroke();\n    ctx.restore();\n\n    // Stage nodes light in sequence: Recognize → Repair → Rebuild → Vary → Transfer.\n    let activeStage = -1;\n    stages.forEach((s, i) => {\n      const reveal = revealAt(t, STAGE_ONSETS[i], 0.48);\n      if (reveal > 0.01) activeStage = i;\n      const ang = s.angle + spin * 0.13;\n      const r = 128;\n      const x = cx + Math.cos(ang) * r;\n      const y = cy + Math.sin(ang) * r;\n      const localPulse = 0.66 + 0.34 * Math.sin(now / 300 + i);\n      const isLive = t >= STAGE_ONSETS[i] && t \u003c STAGE_ONSETS[i] + 1.4;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(34,211,238,\" + (0.2 * ringIn + 0.72 * reveal * localPulse) + \")\";\n      ctx.shadowColor = \"rgba(34,211,238,0.8)\";\n      ctx.shadowBlur = isLive ? 22 : 10;\n      ctx.arc(x, y, isLive ? 5 : 3.4, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n      ctx.beginPath();\n      ctx.strokeStyle = \"rgba(34,211,238,\" + (0.2 * ringIn + 0.35 * reveal) + \")\";\n      ctx.arc(x, y, isLive ? 14 + Math.sin(t * 5) * 2 : 9, 0, Math.PI * 2);\n      ctx.stroke();\n    });\n    if (activeStage !== lastStage) {\n      for (let i = 0; i \u003c= activeStage; i++) stageEls[i].classList.add(\"lit\");\n      lastStage = activeStage;\n    }\n\n    // F1–F7 build one by one on the outer ring.\n    let activeFrame = -1;\n    frames.forEach((f, i) => {\n      const reveal = revealAt(t, FRAME_ONSETS[i], 0.38);\n      if (reveal > 0.01) activeFrame = i;\n      const ang = -Math.PI / 2 + (i / frames.length) * Math.PI * 2 + spin * 0.08;\n      const r = 178;\n      const x = cx + Math.cos(ang) * r;\n      const y = cy + Math.sin(ang) * r;\n      ctx.beginPath();\n      ctx.fillStyle = \"rgba(45,212,191,\" + (0.18 * ringIn + 0.84 * reveal) + \")\";\n      ctx.shadowColor = \"rgba(45,212,191,0.75)\";\n      ctx.shadowBlur = reveal > 0.5 ? 15 : 5;\n      ctx.arc(x, y, reveal > 0.6 ? 4 : 2.8, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.shadowBlur = 0;\n      if (reveal > 0.02) {\n        ctx.beginPath();\n        ctx.strokeStyle = \"rgba(45,212,191,\" + (0.3 * reveal) + \")\";\n        ctx.arc(x, y, 9 + (1 - reveal) * 16, 0, Math.PI * 2);\n        ctx.stroke();\n      }\n    });\n    if (activeFrame !== lastFrame) {\n      for (let i = 0; i \u003c= activeFrame; i++) frameEls[i].classList.add(\"lit\");\n      lastFrame = activeFrame;\n    }\n\n    // Bright core and ripple pulses anchor the sequence.\n    const coreA = clamp01(t / 1.2);\n    const corePulse = 1 + Math.sin(t * 3.1) * 0.18;\n    ctx.beginPath();\n    ctx.fillStyle = \"rgba(165,243,252,\" + (0.95 * coreA) + \")\";\n    ctx.shadowColor = \"rgba(34,211,238,0.85)\";\n    ctx.shadowBlur = 20;\n    ctx.arc(cx, cy, 3.2 * corePulse, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.shadowBlur = 0;\n    ctx.beginPath();\n    ctx.strokeStyle = \"rgba(34,211,238,\" + (0.42 * coreA) + \")\";\n    ctx.arc(cx, cy, 14 + Math.sin(t * 2.8) * 2, 0, Math.PI * 2);\n    ctx.stroke();\n\n    // Product identity leads; all seven frames receive equal emphasis later.\n    if (t > 0.2) document.getElementById(\"eyebrow\").classList.add(\"show\");\n    if (t > 0.45) document.getElementById(\"title\").classList.add(\"show\");\n    if (t > 1.0) document.getElementById(\"sub\").classList.add(\"show\");\n    if (t > 2.1) document.getElementById(\"stages\").classList.add(\"show\");\n    if (t > 6.5) document.getElementById(\"frames\").classList.add(\"show\");\n    if (t > 3.0) document.getElementById(\"cta\").classList.add(\"show\");\n\n    // Hold forever on completed cinematic. NO setTimeout, NO signal(done).\n    // Only an explicit entry button click can finish intro.\n    if (!reducedMotion) requestAnimationFrame(draw);\n  }\n  requestAnimationFrame(draw);\n})();\n\u003c/script>\n\u003c/body>\n\u003c/html>\n","account":"\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\u003cstyle>:root{font:14px/1.6 -apple-system,BlinkMacSystemFont,\"PingFang SC\",sans-serif;color:#dce6f1;background:transparent}*{box-sizing:border-box}body{margin:0}section{padding:14px;border:1px solid #304354;border-radius:12px;background:#10202e}strong{font-size:16px}p{margin:6px 0;color:#a4b5c5;font-size:12px}label{display:block;margin:10px 0;font-size:12px}input{display:block;width:100%;padding:10px;margin-top:3px;border:1px solid #3b5268;border-radius:7px;background:#0b1722;color:#eff6fc;font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:10px 14px;background:#9cdbd4;color:#132c32;font:inherit}button:disabled{opacity:.5}#connected{display:flex;align-items:center;justify-content:space-between;gap:10px}#logout{font-size:11px;background:#253b4c;color:#c7d7e7;padding:6px 10px}#status{white-space:pre-wrap}[hidden]{display:none!important}\n\u003c/style>\u003ctitle>连接聚光账号\u003c/title>\u003cscript src=\"./entry-assets/supabase-fda9d67f80cce407.js\" defer>\u003c/script>\u003cscript src=\"./entry-assets/account-a8d1f46d8091a91d.js\" defer>\u003c/script>\u003c/head>\u003cbody>\n\u003csection aria-label=\"聚光账号连接\">\u003cdiv id=\"connected\" hidden>\u003cspan id=\"identity\">\u003c/span>\u003cbutton id=\"logout\" type=\"button\">退出此ALS账号\u003c/button>\u003c/div>\n\u003cform id=\"login\">\u003cstrong>连接你的聚光学习记录\u003c/strong>\u003cp>使用聚光单词的账号。登录后自动接收词汇练习记录。\u003c/p>\u003clabel>邮箱\u003cinput id=\"email\" type=\"email\" autocomplete=\"username\" required>\u003c/label>\u003clabel>密码\u003cinput id=\"password\" type=\"password\" autocomplete=\"current-password\" required>\u003c/label>\u003cbutton id=\"submit\" disabled type=\"submit\">登录并连接\u003c/button>\u003c/form>\n\u003cp id=\"status\" role=\"status\">正在检查账号连接…\u003c/p>\u003c/section>\u003c/body>\u003c/html>\n","spotlight":"https://andywillbeback.github.io","pin":{"kty":"EC","crv":"P-256","x":"Q82AzhSLx-7WTauXm1Ik8J2p5vUjUBgqi6Jw6uxVOc8","y":"sjflwf-2nU_35hRTx2MVc4ALRoqbpaVsxcfhrPeLVbA"},"receiver":{"kty":"EC","crv":"P-256","x":"3o58kPE7u0zRA7YOtZSFuNfZ8YUKBK7eJX2B00B_NEo","y":"P-LKfUc9CX6Kj3qILbfzSrqXZT2jf3SGCqz96e4UbBM"}}</script>
 <script>// Runs only on the published student site. Its signing key pin is installed
 // when building the public shell. No learner data is cached with the shell.
 (() => {
@@ -45,20 +49,93 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
     if (typeof data !== 'string' || !/^[\w-]{86}$/.test(data)) throw Error('课堂连接签名无效。');
     return Uint8Array.from(atob(data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   }
-  async function resolve() {
-    const directory = await fetch(settings.url+'/rest/v1/rpc/als_student_origin_v1',
-      {...options,headers:{apikey:settings.key},signal:AbortSignal.timeout(6500)});
+  async function smallJson(response,limit) {
+    if(!response.body || Number(response.headers.get('Content-Length'))>limit)
+      throw Error('课堂返回的数据无效。');
+    const reader=response.body.getReader(), decoder=new TextDecoder();
+    let received=0, text='';
+    try {
+      while(true) {
+        const {value,done}=await reader.read();
+        if(done)break;
+        received+=value.byteLength;
+        if(received>limit) {await reader.cancel();throw Error('课堂返回的数据过大。');}
+        text+=decoder.decode(value,{stream:true});
+      }
+      return JSON.parse(text+decoder.decode());
+    } finally {reader.releaseLock();}
+  }
+  let listing = null, listedUntil = 0, lookup = null;
+  async function getCandidate() {
+    const directoryURL = new URL('/rest/v1/rpc/als_student_origin_v1',settings.url);
+    directoryURL.searchParams.set('apikey',settings.key);
+    const directory = await fetch(directoryURL.href,{...options,signal:AbortSignal.timeout(7000)});
     if (!directory.ok) throw Error('课堂连接目录暂未响应。');
-    const target = await directory.json();
-    if (typeof target !== 'string' || !allowed.test(target) || new URL(target).origin !== target)
+    const value = await smallJson(directory,2048);
+    if (typeof value !== 'string' || !allowed.test(value) || new URL(value).origin !== value)
       throw Error('暂未查到已开放的课堂。');
+    const link=document.createElement('link');
+    link.rel='preconnect'; link.href=value; link.crossOrigin='anonymous'; document.head.append(link);
+    listing=value; listedUntil=performance.now()+25000;
+    return value;
+  }
+  function candidate() {
+    if (listing && performance.now()<listedUntil) return Promise.resolve(listing);
+    if (!lookup) lookup=getCandidate().finally(()=>{lookup=null;});
+    return lookup;
+  }
+  function pack(bytes) {
+    return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function unpack(value,limit) {
+    if(typeof value!=='string'||!value.length||value.length>limit||!/^[A-Za-z0-9_-]+$/.test(value))
+      throw Error('课堂回执格式无效。');
+    return Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  }
+  let receiver;
+  async function sealedOpen(track,token,stillCurrent) {
+    const target=await candidate(), began=performance.now();
+    if(!receiver) receiver=crypto.subtle.importKey('jwk',settings.receiver,{name:'ECDH',namedCurve:'P-256'},false,[]);
+    const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const ephemeral=await crypto.subtle.exportKey('raw',pair.publicKey);
+    const secret=await crypto.subtle.deriveBits({name:'ECDH',public:await receiver},pair.privateKey,256);
+    const seed=await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveBits']);
+    const salt=crypto.getRandomValues(new Uint8Array(16)), nonce=pack(salt), iat=Math.floor(Date.now()/1000);
+    const ctx=['ALS-SECURE-OPEN-V1',location.origin,target,iat,nonce].join('\n');
+    const raw=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info:codec.encode(ctx)},seed,512);
+    const sendKey=await crypto.subtle.importKey('raw',raw.slice(0,32),'AES-GCM',false,['encrypt']);
+    const responseKey=await crypto.subtle.importKey('raw',raw.slice(32),'AES-GCM',false,['decrypt']);
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:codec.encode(ctx+'\nrequest')},sendKey,
+      codec.encode(JSON.stringify({op:'open',track,token})));
+    if(!stillCurrent())throw Error('登录身份已更新。');
+    const request={v:1,origin:target,iat,nonce,epk:pack(ephemeral),iv:pack(iv),data:pack(sealed)};
+    const reply=await fetch(target+'/_als/secure-open',{...options,method:'POST',signal:AbortSignal.timeout(16000),
+      headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(request)});
+    if(!reply.ok)throw Error('暂时无法连接课堂。');
+    const outer=await smallJson(reply,1560000);
+    if(outer?.v!==1)throw Error('课堂回执版本无效。');
+    const replyIv=unpack(outer.iv,16);
+    if(replyIv.length!==12)throw Error('课堂回执格式无效。');
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:replyIv,additionalData:codec.encode(ctx+'\nresponse')},
+      responseKey,unpack(outer.data,1500000));
+    const result=JSON.parse(new TextDecoder().decode(clear));
+    if(!Number.isInteger(result.status)||result.status<200||result.status>599||!result.body||typeof result.body!=='object')
+      throw Error('课堂回执格式无效。');
+    if(!stillCurrent())throw Error('登录身份已更新。');
+    local.target=target; local.until=began+30000;
+    if(result.status!==200)throw Object.assign(Error(result.body.message||'暂时无法进入课堂。'),{code:result.status,verified:true});
+    return result.body;
+  }
+  async function resolve() {
+    const target=await candidate();
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(18)),n=>n.toString(16).padStart(2,'0')).join('');
     // The challenge is public. This request also warms the CORS permission
     // for the exact URL, method and header names used for the first question.
     const r = await fetch(target+'/_als/practice',{...options,method:'POST',signal:AbortSignal.timeout(7500),
       headers:{'Content-Type':'application/json',Authorization:'ALS-Route-Probe '+nonce},body:'{}'});
     if (!r.ok) throw Error('课堂连接暂时中断。');
-    const proof = await r.json(), now = Math.floor(Date.now()/1000);
+    const proof = await smallJson(r,4096), now = Math.floor(Date.now()/1000);
     if (proof.origin !== target || proof.nonce !== nonce || !Number.isSafeInteger(proof.expires) ||
         proof.expires <= now || proof.expires > now+120) throw Error('课堂连接尚未确认。');
     const key = await crypto.subtle.importKey('jwk',settings.pin,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
@@ -184,8 +261,9 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
       ? {storageKey:'als-student-public-'+scope,storage:sessionStorage,privateTab:true}
       : {storageKey:authKey,storage,privateTab:false};
   }
-  async function full(workspace,track,token) {
+  async function full(workspace,track,token,stillCurrent=()=>true) {
     const target = await origin();
+    if (!stillCurrent())return;
     if (!token) {
       const url=new URL('/',target);
       url.search=new URLSearchParams({classroom:'full',from:'spotlight',entered:'1',workspace,track});
@@ -194,21 +272,23 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
     const r=await fetch(target+'/_als/handoff',{...options,method:'POST',signal:AbortSignal.timeout(18000),
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({workspace,track})});
     if (!r.ok) throw Object.assign(Error('暂时无法进入完整课堂，请重新检查账号。'),{code:r.status});
-    const {code}=await r.json();
+    const {code}=await smallJson(r,4096);
     if (typeof code !== 'string' || !/^[\w-]{24,150}$/.test(code)) throw Error('课堂连接凭证无效。');
     const tag=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',codec.encode('ALS-EXIT-V1\n'+code))),
       n=>n.toString(16).padStart(2,'0')).join('');
+    if (!stillCurrent())return;
     sessionStorage.setItem(pendingKey,JSON.stringify({tag,id:sessionId(token),until:validUntil(token)}));
     const form=document.createElement('form'), value=document.createElement('input');
     form.method='post';form.action=target+'/_als/enter';form.hidden=true;
     value.name='code';value.value=code;form.append(value);document.body.append(form);form.submit();
   }
   function forget(target) {
-    if (local.target === target) {local.target=null;local.until=0;}
+    if (!target || local.target === target) {local.target=null;local.until=0;}
+    if (!target || listing === target) {listing=null;listedUntil=0;}
   }
-  window.alsPublicRoute = Object.freeze({origin,full,forget,authOptions});
-  // An anonymous handshake can overlap the animation, typing and sign-in.
-  void origin().catch(()=>{});
+  window.alsPublicRoute = Object.freeze({origin,full,forget,authOptions,sealedOpen});
+  // Only discover and preconnect while the student signs in. The first question and server proof arrive together.
+  void candidate().catch(()=>{});
 })();
 
 (() => {
@@ -239,15 +319,18 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
     selected = null; busy = false; conflict = false; el('lesson').hidden = true;
     el('resume').hidden = el('recover').hidden = true;
     el('choices').replaceChildren(); el('feedback').textContent = ''; el('explain').replaceChildren();
-    el('prompt').textContent = ''; el('draft').textContent = ''; stopAudio();
+    el('prompt').textContent = ''; el('draft').textContent = ''; el('drill-material').replaceChildren();
+    el('written').value = ''; stopAudio();
   }
   function accountRender(extra = {}) {
     account.contentWindow.postMessage({type:'streamlit:render',args:{...frameArgs,...extra}}, location.origin);
   }
   async function full(section = 'practice') {
     if (publicRoute) {
-      try { await publicRoute.full(section,track,credential); }
-      catch (e) { fail(e); }
+      const currentEpoch=epoch, token=credential, selectedTrack=track;
+      const stillCurrent=()=>epoch===currentEpoch && credential===token && track===selectedTrack;
+      try { await publicRoute.full(section,selectedTrack,token,stillCurrent); }
+      catch (e) { if(stillCurrent())fail(e); }
       return;
     }
     const url = new URL(location.href);
@@ -258,20 +341,21 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   }
   async function api(op, body = {}, keepalive = false, retryRead = true) {
     const sentFor = epoch, token = credential;
+    if(publicRoute && op==='open' && retryRead) {
+      const stillCurrent=()=>sentFor===epoch && token===credential;
+      try { return await publicRoute.sealedOpen(track,token,stillCurrent); }
+      catch(e) {
+        if(e.verified || !stillCurrent())throw e;
+        publicRoute.forget();
+        // Only the legacy, separately authenticated route may receive a bearer token.
+        return api(op,body,keepalive,false);
+      }
+    }
     const origin = publicRoute ? await publicRoute.origin() : location.origin;
     if (sentFor !== epoch || token !== credential) throw Error('账号连接已更新，请重新载入。');
-    const opening = !!publicRoute && op === 'open' && retryRead;
-    let r;
-    try {
-      r = await fetch(new URL('/_als/practice',origin), {method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
-        keepalive, headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-        body:JSON.stringify({op,track,...body}),signal:AbortSignal.timeout(opening ? 12000 : 30000)});
-      if (opening && (r.status===502 || r.status===504)) throw Error('课堂线路已变更。');
-    } catch (e) {
-      if (!opening || sentFor !== epoch) throw e;
-      publicRoute.forget(origin);
-      return api(op,body,keepalive,false);
-    }
+    const r=await fetch(new URL('/_als/practice',origin),{method:'POST',credentials:'omit',redirect:'error',
+      referrerPolicy:'no-referrer',cache:'no-store',keepalive,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({op,track,...body}),signal:AbortSignal.timeout(30000)});
     let data;
     try { data = await r.json(); } catch (_) { throw new Error('课堂没有返回结果。请重新载入当前题。'); }
     if (!r.ok) throw Object.assign(new Error(data.message || '暂时无法连接课堂。'),{code:r.status});
@@ -293,10 +377,13 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
     if (!question) return;
     const editable = !busy && !conflict && !question.closed && question.attempts < 3;
     el('choices').querySelectorAll('input').forEach(input => { input.disabled = !editable; });
-    el('send').disabled = !editable || selected === null;
+    const vocabulary = question.mode === 'vocab';
+    const writing = vocabulary && !question.options.length;
+    el('written').disabled = !editable;
+    el('send').disabled = !editable || (writing ? !el('written').value.trim() : selected === null);
     el('next').disabled = busy || conflict || !question.attempts;
-    el('lexical').disabled = busy || conflict || question.closed || !question.help_kinds.includes('lexical');
-    el('model').disabled = busy || conflict || question.closed || !question.help_kinds.includes('model');
+    el('lexical').disabled = busy || conflict || question.closed || (vocabulary ? question.hinted : !question.help_kinds.includes('lexical'));
+    el('model').disabled = busy || conflict || question.closed || vocabulary || !question.help_kinds.includes('model');
     el('note').disabled = busy || conflict;
   }
   async function reward(value) {
@@ -328,12 +415,40 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
     if (data.mode === 'resume') {
       clearQuestion(); status('本节练习时间已到，进度已保存。'); el('resume').hidden = false;return;
     }
-    if (data.mode !== 'choice') throw new Error('当前题目无法加载，请重新载入。');
+    const vocabulary = data.mode === 'vocab';
+    if (!vocabulary && data.mode !== 'choice') throw new Error('当前题目无法加载，请重新载入。');
     const changed = !question || question.episode !== data.episode;
-    question = data; selected = Number.isInteger(data.selected) ? data.selected : null;
+    const previousSelection = selected;
+    question = data; selected = Number.isInteger(data.selected) ? data.selected : (!changed && vocabulary ? previousSelection : null);
     if (changed) { el('interrupted').checked = false; el('draft').textContent = ''; }
     el('recover').hidden = el('resume').hidden = true; conflict = false;
-    el('course').textContent = course[track]+'英语 · Recognize';
+    el('course').textContent = course[track]+'英语 · '+(vocabulary ? '词句巩固' : 'Recognize');
+    el('interruption').hidden = el('note').hidden = el('model').hidden = vocabulary;
+    el('lexical').textContent = vocabulary ? '给我一步提示' : '初级支架 · 词汇与搭配';
+    el('next').textContent = vocabulary ? '下一道巩固练习' : '下一题';
+    el('written-wrap').hidden = !vocabulary || data.options.length > 0;
+    if (changed || data.closed) el('written').value = data.written || '';
+    const material = el('drill-material'); material.replaceChildren();
+    if (vocabulary) {
+      const paragraph = value => {
+        if (value) { const p = document.createElement('p');p.textContent=value;material.append(p); }
+      };
+      paragraph(data.meaning);
+      if (data.rows.length) {
+        const table = document.createElement('table');
+        const titles = table.createTHead().insertRow();
+        for (const column of data.columns) {
+          const th = document.createElement('th');th.scope='col';th.textContent=column;titles.append(th);
+        }
+        const body = table.createTBody();
+        for (const row of data.rows) {
+          const tr=body.insertRow();
+          for (const column of data.columns) tr.insertCell().textContent=row[column];
+        }
+        material.append(table);
+      }
+      paragraph(data.stem);
+    }
     el('step').textContent = [data.difficulty, data.progress ? '本阶段 '+data.progress.count+' / '+data.progress.window : ''].filter(Boolean).join(' · ');
     el('prompt').textContent = data.prompt;
     const choices = document.createDocumentFragment();
@@ -350,7 +465,7 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
       label.append(input,body); choices.append(label);
     });
     el('choices').replaceChildren(choices);
-    el('send').textContent = data.attempts ? '提交这次修改' : '提交首答';
+    el('send').textContent = vocabulary ? '核对表达' : (data.attempts ? '提交这次修改' : '提交首答');
     el('feedback').textContent = data.lexical_text || data.feedback || '';
     const box = el('explain'); box.replaceChildren();
     if (data.explanation_html) {
@@ -390,7 +505,7 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   async function save() {
     clearTimeout(saveTimer);
     if (savePending) return savePending;
-    if (!question || conflict || selected === null || selected === question.selected) return;
+    if (!question || question.mode === 'vocab' || conflict || selected === null || selected === question.selected) return;
     const q = question, value = selected, round = epoch;
     const task = api('draft',{episode:q.episode,version:q.version,choice:value},true)
       .then(result => {
@@ -420,6 +535,7 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
       if (op === 'submit') {
         receipt ??= crypto.randomUUID();
         Object.assign(data,{choice:selected,request_id:receipt,interrupted:el('interrupted').checked});
+        if (q.mode === 'vocab' && !q.options.length) data.text = el('written').value;
       }
       const result = await api(op,data);
       if (epoch !== round) return;
@@ -432,9 +548,11 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   el('choices').addEventListener('change',event => {
     if (!question || busy || conflict || event.target.name !== 'answer') return;
     selected = Number(event.target.value);receipt = null;
+    if (question.mode === 'vocab') { controls(); return; }
     clearTimeout(saveTimer);el('draft').textContent = '正在保存…';
     saveTimer = setTimeout(save,300);controls();
   });
+  el('written').oninput = controls;
   el('send').onclick = () => act('submit'); el('next').onclick = () => act('next');
   el('switch-course').onchange = async event => {
     const next = event.target.value; event.target.value = track;
@@ -446,7 +564,7 @@ nav select{color:#e3eef9;background:#152234;border:1px solid #34495e;border-radi
   };
   el('resume').onclick = () => act('resume'); el('recover').onclick = open;
   el('note').onclick = () => act('notebook');
-  for (const kind of ['lexical','model']) el(kind).onclick = () => act('help',{kind});
+  for (const kind of ['lexical','model']) el(kind).onclick = () => act('help',{kind:question?.mode === 'vocab' ? 'strategy' : kind});
   document.querySelectorAll('[data-go]').forEach(button => { button.onclick = async () => {
     if (busy) return;
     clearTimeout(saveTimer);
