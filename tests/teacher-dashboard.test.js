@@ -65,6 +65,20 @@ assert.ok(js.includes("每位学员一份 HTML 学情页"), "status after downlo
 assert.ok(!js.includes("请先打开学员报告"), "status does not name a pack index");
 assert.ok(!js.includes("附表"), "status does not mention a spreadsheet");
 assert.ok(html.includes("<th>待复习数量</th>"), "board column is 待复习数量");
+assert.ok(html.includes(">今日练习量</th>"), "board column is 今日练习量");
+const rosterHead = html.slice(html.indexOf('<table id="students">'), html.indexOf("</thead>"));
+assert.ok(
+  rosterHead.indexOf("已练卡片") < rosterHead.indexOf("总练习量（次）") &&
+  rosterHead.indexOf("总练习量（次）") < rosterHead.indexOf("今日练习量") &&
+  rosterHead.indexOf("今日练习量") < rosterHead.indexOf("进度指数") &&
+  rosterHead.indexOf("今日练习量") < rosterHead.indexOf("近7日"),
+  "今日练习量 sits with the practice-volume columns"
+);
+assert.ok(rosterHead.includes("一个本地日历日"), "今日练习量 tooltip names the window");
+assert.ok(rosterHead.includes("答对 + 答错 + 不会"), "今日练习量 tooltip names the unit");
+assert.ok(js.includes('statChip("今日练习量"'), "detail chip repeats 今日练习量");
+assert.ok(js.includes("practiceTodayText"), "roster cell reads today's practice count");
+assert.ok(js.includes('colspan=\\"11\\"') && !js.includes('colspan=\\"10\\"'), "class rows span the extra column");
 assert.ok(!html.includes("已学会"), "teacher page does not say 已学会");
 assert.ok(js.includes('statChip("待复习数量"'), "detail chips include 待复习数量");
 assert.ok(!js.includes('statChip("已学会"'), "detail chips do not say 已学会");
@@ -293,6 +307,33 @@ for (const result of [cumulativeOverview, cumulativeFull]) {
   assert.strictEqual(practiceCount(result, "new"), 0);
 }
 assert.strictEqual(cumulativeFacts.source_counts.practice_total, 19);
+for (const result of [cumulativeOverview, cumulativeFull]) {
+  assert.strictEqual(result.students.find(function (student) { return student.id === "history"; }).practiceToday, 0, "a past day is not today");
+  assert.strictEqual(result.students.find(function (student) { return student.id === "unknown"; }).practiceToday, 0);
+  assert.strictEqual(result.students.find(function (student) { return student.id === "new"; }).practiceToday, 0);
+}
+const yesterday = new Date(now);
+yesterday.setDate(yesterday.getDate() - 1);
+const todayVolume = { c: 2, w: 1, unk: 1, rc: 2, rw: 1, n: 3, studyMs: 60000 };
+const volumeSaves = [
+  { user_id: "counted", save: { daily: { [todayKey]: todayVolume } } },
+  { user_id: "prior-day", save: { daily: { [api.dayKey(yesterday)]: { c: 9, w: 0, unk: 0 } } } },
+  { user_id: "events-only", save: { daily: {} } },
+];
+const volumeEvents = [
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+];
+function todayCount(board, id) {
+  return board.students.find(function (student) { return student.id === id; }).practiceToday;
+}
+for (const result of [
+  api.buildBoard(volumeSaves, volumeEvents, [], now),
+  api.fromOverview(api.overviewFacts(volumeSaves, volumeEvents, [], now)),
+]) {
+  assert.strictEqual(todayCount(result, "counted"), 4, "rc, rw, n, and minutes are not extra answers");
+  assert.strictEqual(todayCount(result, "prior-day"), 0);
+  assert.strictEqual(todayCount(result, "events-only"), 0, "answer events are not added onto the daily count");
+}
 assert.throws(function () {
   api.fromOverview(Object.assign({}, cumulativeFacts, { source_counts: { practice_total: 20 } }));
 }, /总练习量校验/);
@@ -326,6 +367,10 @@ assert.ok(!student.inventory.practiced.some(function (row) { return row.word ===
 assert.strictEqual(student.mastery, 75);
 assert.strictEqual(student.lineSource, "daily");
 assert.strictEqual(student.line[student.line.length - 1], 4);
+assert.strictEqual(student.practiceToday, 4, "today is c + w + unk, and n is not added");
+assert.strictEqual(board.students.find(function (row) { return row.id === "student-b"; }).practiceToday, 0);
+assert.strictEqual(overviewBoard.students.find(function (row) { return row.id === "student-a"; }).practiceToday, 4);
+assert.strictEqual(overviewBoard.students.find(function (row) { return row.id === "student-b"; }).practiceToday, 0);
 assert.strictEqual(student.timeline[0].word, "add");
 assert.ok(student.timeline.some(function (row) { return row.word === "advice" && row.label === "答错"; }));
 assert.strictEqual(student.abilities.length, 4);
@@ -546,6 +591,7 @@ assert.ok(richSpecs.accuracy.data.some(function (score) { return score == null; 
 assert.ok(richSpecs.activity.eventData, "daily answers and practice events both draw");
 
 const csv = api.classCsv(rich);
+assert.ok(csv.indexOf("今日练习量") === -1, "class csv does not gain a roster column");
 assert.ok(csv.indexOf("姓名,邮箱,班级,词库") === 0);
 assert.ok(csv.indexOf("待复习数量") > 0);
 assert.ok(csv.indexOf("已学会") === -1, "class csv does not say 已学会");
@@ -573,6 +619,7 @@ assert.ok(page.indexOf("薄弱词") > 0);
 assert.ok(page.indexOf("已练习") > 0 && page.indexOf("<h2>熟练（") > 0 && page.indexOf("不熟练") > 0, "parent page lists all three buckets");
 assert.ok(page.indexOf("已学会") === -1, "parent page does not say 已学会");
 assert.ok(page.indexOf("待复习数量") > 0);
+assert.ok(page.indexOf("今日练习量") === -1, "parent pack keeps its standing report and does not add the roster column");
 assert.ok(page.indexOf('width="360" height="300"') > 0, "radar svg has an explicit size so a parent page still paints it");
 assert.ok(page.indexOf("看英选义") > 0);
 assert.ok(page.indexOf("不画成0") === -1, "a real accuracy series is drawn");

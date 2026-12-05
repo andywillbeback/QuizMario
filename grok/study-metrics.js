@@ -289,6 +289,22 @@
     return num(bucket.c) + num(bucket.w) + num(bucket.unk);
   }
 
+  /**
+   * 今日练习量. Same answer unit as 累计答题 and the daily part of 总练习量:
+   * save.daily[today].c + w + unk. rc/rw classify those same answers as
+   * cross-day reviews, and n only marks the new-card subset, so neither is
+   * added again. Spelling, polysemy, and collocation stay in the lifetime
+   * total; those counters have no day key.
+   * "Today" is the viewer's local calendar day, the same clock dayWindow
+   * already uses for 近7日 (browser-local Y-M-D, not a fixed timezone).
+   * No bucket for that day is 0: nothing was recorded, which is the daily
+   * line's empty day, not an unknown rate.
+   */
+  function practiceTodayCount(save, now) {
+    var today = dayWindow(now, 1).labels[0];
+    return dailyAnswers(asObject(save && save.daily)[today]);
+  }
+
   // Saved counters for a mode can describe the same answers. Take the
   // largest retained count for that mode before combining distinct modes.
   function recordedPracticeTotal(save, touched) {
@@ -2011,6 +2027,7 @@
       trackContext: trackContext,
       touched: touched,
       practiceTotal: recordedPracticeTotal(save, touched),
+      practiceToday: practiceTodayCount(save, now),
       learned: learned,
       mastery: mastery,
       streak: num(save.streak),
@@ -2085,7 +2102,7 @@
     var progress = (payload && payload.progress) || [];
     var events = (payload && payload.events) || [];
     var students = (board && board.students) || [];
-    var fields = ["touched","practiceTotal","learned","mastery","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
+    var fields = ["touched","practiceTotal","practiceToday","learned","mastery","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
     progress.forEach(function (source) {
       var row = students.filter(function (s) {return s.id === source.user_id;})[0];
       if (!row) {errors.push("missing-student");return;}
@@ -2345,6 +2362,7 @@
         trackLabel: src.track_label || "待核对",
         touched: touched,
         practiceTotal: practiceTotal,
+        practiceToday: practiceTodayCount(save, when),
         mastery: mastery,
         active7: answers > 0 || studied.total > 0 || !!src.event_active,
         updatedAt: src.updated_at ? formatWhen(src.updated_at) : "",
