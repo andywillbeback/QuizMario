@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg-rush" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#173058"/>
+      <stop offset="100%" stop-color="#070d1a"/>
+    </radialGradient>
+    <radialGradient id="btn-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#72e3cf" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="28" fill="url(#bg-rush)"/>
+  <!-- Comic speed lines -->
+  <g stroke="#60a5fa" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round">
+    <line x1="16" y1="30" x2="66" y2="62"/>
+    <line x1="224" y1="26" x2="174" y2="60"/>
+    <line x1="10" y1="92" x2="54" y2="98"/>
+    <line x1="230" y1="88" x2="184" y2="96"/>
+    <line x1="24" y1="156" x2="64" y2="140"/>
+    <line x1="222" y1="148" x2="180" y2="136"/>
+  </g>
+  <!-- Flying exam papers -->
+  <g transform="translate(172 34) rotate(18)">
+    <rect width="34" height="42" rx="4" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+    <line x1="7" y1="12" x2="27" y2="12" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+    <line x1="7" y1="21" x2="24" y2="21" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+    <path d="M10 29 L22 36 M22 29 L10 36" stroke="#fb7185" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(26 42) rotate(-22)">
+    <rect width="28" height="35" rx="4" fill="#e2e8f0" stroke="#1e293b" stroke-width="2.5"/>
+    <line x1="6" y1="11" x2="22" y2="11" stroke="#94a3b8" stroke-width="2.5"/>
+    <line x1="6" y1="19" x2="19" y2="19" stroke="#94a3b8" stroke-width="2.5"/>
+  </g>
+  <!-- Shiba ears -->
+  <path d="M62 84 L48 34 L94 60 Z" fill="#f59e0b" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M63 72 L56 47 L82 62 Z" fill="#fde68a"/>
+  <path d="M174 82 L188 32 L142 58 Z" fill="#f59e0b" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M172 71 L180 46 L154 61 Z" fill="#fde68a"/>
+  <!-- Shiba head -->
+  <ellipse cx="118" cy="108" rx="64" ry="54" fill="#fbbf24" stroke="#111827" stroke-width="4.5"/>
+  <!-- Cream cheeks -->
+  <path d="M58 112 Q84 98 118 110 Q152 98 178 112 Q178 158 118 160 Q58 158 58 112 Z" fill="#fffbeb"/>
+  <!-- Eyebrows frantic -->
+  <path d="M74 78 L98 86" stroke="#111827" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M162 78 L138 86" stroke="#111827" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Huge panicked wide meme eyes -->
+  <circle cx="92" cy="96" r="15" fill="#ffffff" stroke="#111827" stroke-width="4"/>
+  <circle cx="95" cy="97" r="5" fill="#111827"/>
+  <circle cx="91" cy="93" r="2.2" fill="#ffffff"/>
+  <circle cx="144" cy="96" r="15" fill="#ffffff" stroke="#111827" stroke-width="4"/>
+  <circle cx="141" cy="97" r="5" fill="#111827"/>
+  <circle cx="137" cy="93" r="2.2" fill="#ffffff"/>
+  <!-- Snout & wide screaming mouth -->
+  <ellipse cx="118" cy="116" rx="8" ry="5.5" fill="#111827"/>
+  <path d="M100 128 Q118 152 136 128 Q118 122 100 128 Z" fill="#f43f5e" stroke="#111827" stroke-width="3.5" stroke-linejoin="round"/>
+  <ellipse cx="118" cy="138" rx="10" ry="5" fill="#fda4af"/>
+  <!-- Neon smash button -->
+  <circle cx="122" cy="196" r="46" fill="url(#btn-glow)"/>
+  <rect x="66" y="188" width="112" height="24" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="4"/>
+  <ellipse cx="122" cy="186" rx="44" ry="13" fill="#38bdf8" stroke="#0f172a" stroke-width="4"/>
+  <ellipse cx="122" cy="182" rx="34" ry="7" fill="#7dd3fc"/>
+  <!-- Supersonic paw slap + impact stars -->
+  <g transform="translate(88 138) rotate(-14)">
+    <path d="M18 0 Q38 -4 44 18 L46 38 Q30 46 14 38 L10 14 Z" fill="#fbbf24" stroke="#111827" stroke-width="4"/>
+    <ellipse cx="28" cy="36" rx="15" ry="9" fill="#fffbeb" stroke="#111827" stroke-width="3"/>
+  </g>
+  <!-- Motion blur arcs & comic impact -->
+  <path d="M58 176 L72 168 M54 188 L70 186 M184 174 L168 168 M188 188 L170 185" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="154,158 160,168 171,166 163,174 168,184 157,178 148,184 152,174 144,166 154,168" fill="#fde047" stroke="#111827" stroke-width="2.5"/>
+</svg>
