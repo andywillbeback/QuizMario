@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg-echo" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#103d3c"/>
+      <stop offset="100%" stop-color="#070d1a"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="28" fill="url(#bg-echo)"/>
+  <!-- Golden sparkles -->
+  <g fill="#fde047" stroke="#111827" stroke-width="2">
+    <polygon points="36,54 40,66 52,70 40,74 36,86 32,74 20,70 32,66"/>
+    <polygon points="204,48 207,58 217,61 207,64 204,74 201,64 191,61 201,58"/>
+    <polygon points="196,136 199,144 207,147 199,150 196,158 193,150 185,147 193,144"/>
+  </g>
+  <!-- Shiba ears -->
+  <path d="M62 92 L50 42 L96 68 Z" fill="#f59e0b" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M64 80 L58 55 L84 70 Z" fill="#fde68a"/>
+  <path d="M174 92 L186 42 L140 68 Z" fill="#f59e0b" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M172 80 L178 55 L152 70 Z" fill="#fde68a"/>
+  <!-- Tiny tilted golden crown -->
+  <g transform="translate(132 22) rotate(14)">
+    <polygon points="0,30 6,6 18,18 28,2 38,18 50,6 54,30" fill="#fbbf24" stroke="#111827" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="28" cy="20" r="3.5" fill="#72e3cf"/>
+  </g>
+  <!-- Shiba head -->
+  <ellipse cx="118" cy="118" rx="64" ry="54" fill="#fbbf24" stroke="#111827" stroke-width="4.5"/>
+  <path d="M58 122 Q86 110 118 120 Q150 110 178 122 Q178 168 118 170 Q58 168 58 122 Z" fill="#fffbeb"/>
+  <!-- Deal with it 8-bit pixel sunglasses -->
+  <g fill="#0f172a" stroke="#111827" stroke-width="3">
+    <rect x="64" y="92" width="108" height="10" rx="2"/>
+    <rect x="70" y="98" width="40" height="22" rx="3"/>
+    <rect x="126" y="98" width="40" height="22" rx="3"/>
+    <rect x="110" y="98" width="16" height="8"/>
+  </g>
+  <!-- Pixel white shine glints on sunglasses -->
+  <path d="M78 103 L86 103 L80 113 L72 113 Z" fill="#ffffff"/>
+  <path d="M134 103 L142 103 L136 113 L128 113 Z" fill="#ffffff"/>
+  <!-- Nose & smug grin -->
+  <ellipse cx="118" cy="130" rx="7.5" ry="5" fill="#111827"/>
+  <path d="M98 144 Q118 158 140 140" fill="none" stroke="#111827" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Confident thumbs up paw -->
+  <g transform="translate(154 150)">
+    <path d="M14 22 L14 4 Q14 -6 24 -4 Q32 -2 30 14 L38 14 Q44 14 44 24 L42 42 Q40 50 28 50 L12 50 Z" fill="#fbbf24" stroke="#111827" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="26" cy="36" rx="10" ry="7" fill="#fffbeb"/>
+  </g>
+</svg>

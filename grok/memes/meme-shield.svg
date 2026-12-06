@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg-shield" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#3b1627"/>
+      <stop offset="100%" stop-color="#070d1a"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="28" fill="url(#bg-shield)"/>
+  <!-- Tiny white surrender flag -->
+  <line x1="184" y1="60" x2="176" y2="174" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+  <path d="M184 62 Q204 54 220 66 Q208 82 222 94 Q202 88 182 96 Z" fill="#ffffff" stroke="#111827" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Tears puddle -->
+  <ellipse cx="114" cy="206" rx="74" ry="12" fill="#38bdf8" fill-opacity="0.4"/>
+  <!-- 3D Keyboard Backspace Keycap Character -->
+  <rect x="44" y="64" width="136" height="122" rx="22" fill="#94a3b8" stroke="#111827" stroke-width="4.5"/>
+  <rect x="52" y="54" width="120" height="106" rx="18" fill="#f1f5f9" stroke="#111827" stroke-width="4.5"/>
+  <!-- Band-aid on forehead -->
+  <g transform="translate(114 48) rotate(-12)">
+    <rect width="46" height="18" rx="6" fill="#fda4af" stroke="#111827" stroke-width="3"/>
+    <rect x="14" y="2" width="18" height="14" rx="2" fill="#ffe4e6"/>
+    <circle cx="19" cy="6" r="1.5" fill="#fb7185"/>
+    <circle cx="27" cy="6" r="1.5" fill="#fb7185"/>
+    <circle cx="19" cy="12" r="1.5" fill="#fb7185"/>
+    <circle cx="27" cy="12" r="1.5" fill="#fb7185"/>
+  </g>
+  <!-- Keycap backspace icon subtly at top left -->
+  <path d="M74 75 L64 83 L74 91 L92 91 L92 75 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Waterfall tears & squeezed crying eyes -->
+  <path d="M76 112 Q72 155 62 198 L82 202 Q88 158 92 112 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+  <path d="M132 112 Q136 155 142 200 L162 198 Q154 156 148 112 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+  <path d="M72 104 L92 112 L74 118" fill="none" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 104 L132 112 L150 118" fill="none" stroke="#111827" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Big wobbling crying mouth -->
+  <path d="M96 142 Q112 126 128 142 Q112 154 96 142 Z" fill="#fb7185" stroke="#111827" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Little waving arms -->
+  <path d="M46 132 Q24 128 22 146" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="22" cy="148" r="7" fill="#f1f5f9" stroke="#111827" stroke-width="3.5"/>
+  <path d="M174 134 Q188 128 180 116" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="180" cy="114" r="7" fill="#f1f5f9" stroke="#111827" stroke-width="3.5"/>
+</svg>

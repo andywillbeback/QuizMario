@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg-hesitate" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#3b290e"/>
+      <stop offset="100%" stop-color="#070d1a"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="28" fill="url(#bg-hesitate)"/>
+  <!-- Floating ? marks -->
+  <path d="M36 52 Q36 38 48 38 Q58 38 58 48 Q58 55 48 60 L48 66" fill="none" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="48" cy="75" r="3" fill="#fbbf24"/>
+  <path d="M188 46 Q188 34 198 34 Q207 34 207 43 Q207 49 198 53 L198 58" fill="none" stroke="#fb7185" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="198" cy="66" r="3" fill="#fb7185"/>
+  <!-- Two choice buttons below -->
+  <g transform="translate(28 172)">
+    <rect x="0" y="6" width="76" height="34" rx="12" fill="#991b1b" stroke="#111827" stroke-width="3.5"/>
+    <rect x="0" y="0" width="76" height="28" rx="12" fill="#fb7185" stroke="#111827" stroke-width="3.5"/>
+    <circle cx="38" cy="14" r="9" fill="#fff1f2"/>
+  </g>
+  <g transform="translate(136 172)">
+    <rect x="0" y="6" width="76" height="34" rx="12" fill="#065f46" stroke="#111827" stroke-width="3.5"/>
+    <rect x="0" y="0" width="76" height="28" rx="12" fill="#34d399" stroke="#111827" stroke-width="3.5"/>
+    <circle cx="38" cy="14" r="9" fill="#ecfdf5"/>
+  </g>
+  <!-- Cute chubby cat ears & head -->
+  <path d="M62 84 L54 36 L98 62 Z" fill="#f8fafc" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M65 72 L61 48 L86 63 Z" fill="#fda4af"/>
+  <path d="M178 84 L186 36 L142 62 Z" fill="#f8fafc" stroke="#111827" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M175 72 L179 48 L154 63 Z" fill="#fda4af"/>
+  <ellipse cx="120" cy="110" rx="64" ry="52" fill="#ffffff" stroke="#111827" stroke-width="4.5"/>
+  <!-- Panic forehead lines & giant anime sweat drops -->
+  <path d="M108 66 L108 78 M116 64 L116 78 M124 66 L124 78" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M44 84 C36 98 38 110 46 110 C54 110 55 98 44 84 Z" fill="#38bdf8" stroke="#111827" stroke-width="3"/>
+  <path d="M194 94 C187 107 189 118 196 118 C203 118 205 107 194 94 Z" fill="#38bdf8" stroke="#111827" stroke-width="3"/>
+  <!-- Dizzy spiral meme eyes -->
+  <circle cx="92" cy="102" r="14" fill="#fef3c7" stroke="#111827" stroke-width="3.5"/>
+  <path d="M92 102 m-1 0 a 3 3 0 1 0 6 0 a 6 6 0 1 0 -12 0 a 9 9 0 1 0 17 0" fill="none" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="148" cy="102" r="14" fill="#fef3c7" stroke="#111827" stroke-width="3.5"/>
+  <path d="M148 102 m-1 0 a 3 3 0 1 0 6 0 a 6 6 0 1 0 -12 0 a 9 9 0 1 0 17 0" fill="none" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Rosy blush & wavy grimace mouth -->
+  <ellipse cx="72" cy="119" rx="9" ry="5" fill="#fecdd3"/>
+  <ellipse cx="168" cy="119" rx="9" ry="5" fill="#fecdd3"/>
+  <path d="M100 130 Q108 122 116 130 Q124 138 132 130 Q138 125 142 130" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round"/>
+  <!-- Trembling hovering paws -->
+  <g transform="translate(52 142)">
+    <path d="M8 0 Q20 -6 28 12 L24 34 Q14 40 4 32 Z" fill="#ffffff" stroke="#111827" stroke-width="4"/>
+    <path d="M-8 12 L-14 20 M-4 20 L-12 26" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(154 142)">
+    <path d="M22 0 Q10 -6 2 12 L6 34 Q16 40 26 32 Z" fill="#ffffff" stroke="#111827" stroke-width="4"/>
+    <path d="M36 12 L42 20 M32 20 L40 26" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>
