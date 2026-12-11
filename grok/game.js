@@ -37,6 +37,7 @@
   // Keep the saved IELTS identity even if its small loader script failed.
   // Selecting it must show a retry message, never silently select 中考.
   if (!TRACKS.some((t) => t.id === "ielts")) TRACKS.push({id:"ielts",name:"雅思",sets:[],titles:[],lazy:true,loaded:false});
+  if (!TRACKS.some((t) => t.id === "cet4")) TRACKS.push({id:"cet4",name:"四级",sets:[],titles:[],lazy:true,loaded:false});
   let currentTrack = "core";
   let LEVELS = TRACKS[0].sets || [];
   let LEVEL_COUNT = LEVELS.length;
@@ -2528,15 +2529,16 @@
         notebookErrors(prog),
         { day: todayKey() }
       );
+      const need = RQ.WRONG_BOOK_GRADUATE || 2;
       bookNote = res.graduated
-        ? '<div class="fb-meta">连续答对三次后移出今日任务，待观察；记录保留</div>'
-        : '<div class="fb-meta">连续答对 ' + res.streak + "/3</div>";
+        ? '<div class="fb-meta">红/黄错词连续答对 ' + need + " 次，移出今日任务，待观察；记录保留</div>"
+        : '<div class="fb-meta">红/黄错词连续答对 ' + res.streak + "/" + need + "</div>";
     } else if (sessionKind === "must" && (RQ.needsMustStreak(currentCard) || !opts.firstTry || opts.hintSeen)) {
       const held = RQ.noteMustDayCorrect(save.mustDayHold, currentCard.key, todayKey());
       save.mustDayHold = held.hold;
       bookNote = held.held
-        ? '<div class="fb-meta">连续答对三次后移出今日任务，待观察；记录保留</div>'
-        : '<div class="fb-meta">连续答对 ' + held.streak + "/3</div>";
+        ? '<div class="fb-meta">已按 FSRS 排程移出今日必练</div>'
+        : '<div class="fb-meta">连续答对 ' + held.streak + "/" + (RQ.DUE_PASS_GRADUATE || 1) + "</div>";
     }
     const fb = $("feedback");
     const qName = quality === 2 ? "太简单" : "记住了";
@@ -3220,6 +3222,8 @@
     if (classroom) classroom.href = ["gaokao", "zhongkao", "ielts"].includes(t.id) ? "als/?track=" + t.id : "als/";
     const sourceLink = $("ielts-sources-link");
     if (sourceLink) sourceLink.hidden = t.id !== "ielts";
+    const cet4SourceLink = $("cet4-sources-link");
+    if (cet4SourceLink) cet4SourceLink.hidden = t.id !== "cet4";
   }
 
   function commitTrack(id) {
@@ -4606,24 +4610,19 @@
 
   function mustProgressHtml() {
     if (sessionKind !== "must" || !currentCard || !currentCard.key) return "";
-    let next = 1;
     if (cardInWrongBook(currentCard)) {
       const row = ensureWrongBook()[RQ.lemmaKey(currentTrack, currentCard.word)];
-      next = ((row && row.streak) || 0) + 1;
-    } else {
-      if (!RQ.needsMustStreak(currentCard)) {
-        return '<div class="fb-meta">确认本次复习后，移除这条 ALS 建议。</div>';
+      const need = RQ.WRONG_BOOK_GRADUATE || 2;
+      const next = Math.min(need, Math.max(1, ((row && row.streak) || 0) + 1));
+      if (next >= need) {
+        return '<div class="fb-meta">红/黄错词连续答对 ' + next + "/" + need + "，确认后移出今日任务，待观察；记录保留</div>";
       }
-      const hold = RQ.normalizeMustDayHold(save.mustDayHold);
-      const row = hold[currentCard.key];
-      const same = row && row.day === todayKey() && !row.held;
-      next = (same ? (row.streak || 0) : 0) + 1;
+      return '<div class="fb-meta">红/黄错词连续答对 ' + next + "/" + need + "</div>";
     }
-    next = Math.min(RQ.WRONG_BOOK_GRADUATE, Math.max(1, next));
-    if (next >= RQ.WRONG_BOOK_GRADUATE) {
-      return '<div class="fb-meta">连续答对 ' + next + "/3，确认后移出今日任务，待观察；记录保留</div>";
+    if (!RQ.needsMustStreak(currentCard)) {
+      return '<div class="fb-meta">确认本次复习后，移除这条 ALS 建议。</div>';
     }
-    return '<div class="fb-meta">连续答对 ' + next + "/3</div>";
+    return '<div class="fb-meta">确认本次复习后，按 FSRS 排程移出今日必练。</div>';
   }
 
   function mustPracticeItems(now) {
@@ -5021,6 +5020,7 @@
   if ($("btn-gate-zhongkao")) $("btn-gate-zhongkao").addEventListener("click", () => enterExam("zhongkao"));
   if ($("btn-gate-gaokao")) $("btn-gate-gaokao").addEventListener("click", () => enterExam("gaokao"));
   if ($("btn-gate-ielts")) $("btn-gate-ielts").addEventListener("click", () => enterExam("ielts"));
+  if ($("btn-gate-cet4")) $("btn-gate-cet4").addEventListener("click", () => enterExam("cet4"));
   if ($("btn-polysemy")) $("btn-polysemy").addEventListener("click", () => startPolysemySession());
   if ($("btn-back-gate")) $("btn-back-gate").addEventListener("click", () => showScreen("gate"));
 
@@ -5166,11 +5166,11 @@
   });
 
   /**
-   * zhongkao / gaokao / ielts are the chooser courses. core and a missing
+   * zhongkao / gaokao / ielts / cet4 are the chooser courses. core and a missing
    * track still belong on the chooser.
    */
   function examTrackId(id) {
-    return id === "zhongkao" || id === "gaokao" || id === "ielts" ? id : "";
+    return id === "zhongkao" || id === "gaokao" || id === "ielts" || id === "cet4" ? id : "";
   }
 
   let bootLandingDone = false;

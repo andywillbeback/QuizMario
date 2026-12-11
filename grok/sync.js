@@ -272,7 +272,7 @@
     try{await client().auth.signOut();}catch(_){}
     user=null;window.__QM_EXPECT_SESSION=false;hideApp();location.replace('login.html');
   }
-  window.QuizMarioCloud={onLocalSave:onLocalSave,flushNow:flushNow,loggedIn:function(){return !!user&&!stopped;},userId:function(){return user&&!stopped?user.id:'';},noteLocalFailure:function(e){savedLocally('cache',e);renderStatus();},logout:logout,syncState:function(){return{ready:ready,checking:networkBootPending,pending:!!journal,retrying:retry>0,lastAcknowledged:lastAck};}};
+  window.QuizMarioCloud={onLocalSave:onLocalSave,flushNow:flushNow,loggedIn:function(){return !!user&&!stopped;},userId:function(){return user&&!stopped?user.id:'';},userEmail:function(){return user&&!stopped?(user.email||''):'';},userMeta:function(){return user&&!stopped&&user.user_metadata?Object.assign({},user.user_metadata):{};},noteLocalFailure:function(e){savedLocally('cache',e);renderStatus();},logout:logout,syncState:function(){return{ready:ready,checking:networkBootPending,pending:!!journal,retrying:retry>0,lastAcknowledged:lastAck};}};
   window.addEventListener('pageshow',function(ev){if(ev.persisted&&user&&journal){suspend();return;}if(ev.persisted&&!stopped){
     var token=epoch,verification=window.__QM_ENTRY_SESSION;
     Promise.resolve(verification||client().auth.getSession()).then(function(r){

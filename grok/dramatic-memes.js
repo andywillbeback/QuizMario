@@ -4,7 +4,6 @@
 (function () {
   "use strict";
 
-  var MUTE_KEY = "qm_dramatic_enabled";
   var STYLE_ID = "qm-dramatic-style";
   var OVERLAY_ID = "qm-dramatic-overlay";
 
@@ -43,22 +42,8 @@
     }
   };
 
-  function getEnabled() {
-    try {
-      return window.localStorage.getItem(MUTE_KEY) !== "0";
-    } catch (_) {
-      return true;
-    }
-  }
-
-  function setEnabled(val) {
-    try {
-      window.localStorage.setItem(MUTE_KEY, val ? "1" : "0");
-    } catch (_) {}
-  }
-
   var state = {
-    enabled: getEnabled(),
+    enabled: true,
     cardStartAt: Date.now(),
     backspaceCount: 0,
     attemptSeq: 0,
@@ -160,7 +145,6 @@
       '  </div>',
       '  <div class="qm-dramatic-actions">',
       '    <button type="button" id="qm-dramatic-cta" class="qm-dramatic-btn primary"></button>',
-      '    <button type="button" id="qm-dramatic-mute" class="qm-dramatic-btn ghost"></button>',
       '  </div>',
       '  <div class="qm-dramatic-hint">点空白处或按 Esc 马上溜回背单词</div>',
       '</div>'
@@ -174,12 +158,6 @@
       if (state.typeTimer) finishTyping();
     });
     document.getElementById("qm-dramatic-cta").addEventListener("click", closeOverlay);
-    document.getElementById("qm-dramatic-mute").addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      state.enabled = !state.enabled;
-      setEnabled(state.enabled);
-      ev.target.textContent = state.enabled ? "关闭暗场梗图" : "已静音梗图（点此开启）";
-    });
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         var box = document.getElementById(OVERLAY_ID);
@@ -219,7 +197,6 @@
 
     document.getElementById("qm-dramatic-sub").textContent = payload.sub;
     document.getElementById("qm-dramatic-cta").textContent = payload.cta;
-    document.getElementById("qm-dramatic-mute").textContent = state.enabled ? "关闭暗场梗图" : "已静音梗图（点此开启）";
 
     var fullText = String(payload.line || "");
     state.fullText = fullText;

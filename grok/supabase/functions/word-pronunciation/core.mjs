@@ -76,7 +76,7 @@ export function validateInput(body) {
   if (!/^[A-Za-z][A-Za-z.'-]*$/.test(body.word) || !/[A-Za-z]/.test(body.word) || /[.'-]{3}/.test(body.word)) {
     fail('unsupported_target', 422);
   }
-  const key = /^(?:(?:zhongkao|gaokao|ielts)\|)?(?:0|[1-9]\d{0,3})::(.+)$/.exec(body.cardKey);
+  const key = /^(?:(?:zhongkao|gaokao|ielts|cet4)\|)?(?:0|[1-9]\d{0,3})::(.+)$/.exec(body.cardKey);
   if (!key || key[1] !== itemToken(body.word)) fail('invalid_request', 400);
   const audio = body.audio;
   if (!object(audio) || audio.format !== 'pcm_s16le' || audio.sampleRate !== 16000 || audio.channels !== 1) fail('invalid_request', 400);

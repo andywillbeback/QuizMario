@@ -14,5 +14,7 @@ window.QUIZMARIO_CONFIG = {
   SUPABASE_URL: "https://cmainasvlfdynidabunp.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_wXq1t1Ynsj9o1qGpU5T3IQ_7M5EC1ZK",
   SITE_URL: "https://andywillbeback.github.io/QuizMario/grok/",
+  TEACHER_EMAILS: ["andyisback@163.com"],
+  TEACHER_USER_IDS: ["f75de236-b78b-4d0a-bebe-69fdea000b0c"],
 };
 

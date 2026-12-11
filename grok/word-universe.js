@@ -265,6 +265,13 @@
         seen[key] = true; levels[key] = s; lemmas.push(card);
       }
     }
+    var links = track && track.linkCards || [];
+    for (var l = 0; l < links.length; l++) {
+      var lcard = links[l] && links[l].word;
+      if (!lcard || typeof lcard.word !== "string") continue;
+      var lkey = norm(lcard.word);
+      if (lkey && !byNorm[lkey]) byNorm[lkey] = lcard;
+    }
     return { lemmas: lemmas, byNorm: byNorm, levels: levels };
   }
 
@@ -705,7 +712,14 @@
   function bindControls(state, refresh, listMode) {
     var doc = root.document;
     var set = doc.getElementById("universe-set"), track = doc.getElementById("universe-track");
-    if (set) set.addEventListener("change", function () { state.setNumber = Number(set.value) || null; state.page = 0; refresh(); });
+    if (set) set.addEventListener("change", function () {
+      var nextSet = Number(set.value) || null;
+      if (state.trackId === "cet4" && !nextSet && root.QuizMarioBanks) {
+        var ct = findTrack(allTracks(), "cet4");
+        if (!ct || !ct.loaded) { selectTrack(state, "cet4", refresh); return; }
+      }
+      state.setNumber = nextSet; state.page = 0; refresh();
+    });
     if (track) track.addEventListener("change", function () { selectTrack(state, track.value, refresh); });
     var prev = doc.getElementById("universe-prev"), next = doc.getElementById("universe-next");
     if (prev) prev.addEventListener("click", function () { state.page = Math.max(0, state.page - 1); refresh(); });
@@ -720,12 +734,22 @@
       state.trackId = id; state.setNumber = null; state.page = 0; refresh();
     }
     var loader = root.QuizMarioIelts;
+    var banks = root.QuizMarioBanks;
+    var cet4Track = id === "cet4" ? findTrack(allTracks(), "cet4") : null;
     if (id === "ielts" && loader && !loader.track.loaded) {
       var status = root.document.getElementById("universe-status");
       if (status) status.textContent = "正在加载雅思词库…";
       loader.ensure().then(commit).catch(function (error) {
         if (state.loadGeneration !== generation) return;
         if (status) status.textContent = error.message || "雅思词库加载失败，请重新选择后重试。";
+        var select = root.document.getElementById("universe-track"); if (select) select.value = state.trackId;
+      });
+    } else if (id === "cet4" && banks && (!cet4Track || !cet4Track.loaded)) {
+      var cet4Status = root.document.getElementById("universe-status");
+      if (cet4Status) cet4Status.textContent = "正在加载四级词库…";
+      banks.fillTrack("cet4").then(commit).catch(function (error) {
+        if (state.loadGeneration !== generation) return;
+        if (cet4Status) cet4Status.textContent = (error && error.message) || "四级词库加载失败，请重新选择后重试。";
         var select = root.document.getElementById("universe-track"); if (select) select.value = state.trackId;
       });
     } else commit();
@@ -844,6 +868,26 @@
         host.appendChild(retry);
       });
       return;
+    }
+    if (trackId === "cet4" && root.QuizMarioBanks) {
+      var cet4 = findTrack(allTracks(), "cet4");
+      var needSet = opened.set != null && opened.set >= 1;
+      var readySet = needSet && cet4 && cet4.manifestReady && Array.isArray(cet4.sets && cet4.sets[opened.set - 1]);
+      var readyAll = !needSet && cet4 && cet4.manifestReady && cet4.loaded;
+      if (!readySet && !readyAll) {
+        setStatus(needSet ? "正在加载本组四级词库…" : "正在加载四级词库…");
+        var job = needSet ? root.QuizMarioBanks.ensureSet("cet4", opened.set - 1) : root.QuizMarioBanks.fillTrack("cet4");
+        job.then(function () {
+          host.removeAttribute("data-universe"); mount(host);
+        }).catch(function (error) {
+          setStatus((error && error.message) || "四级词库加载失败，请重试。");
+          host.textContent = "";
+          var retry = doc.createElement("button"); retry.type = "button"; retry.textContent = "重新加载四级词库";
+          retry.addEventListener("click", function () { host.textContent = ""; host.removeAttribute("data-universe"); mount(host); });
+          host.appendChild(retry);
+        });
+        return;
+      }
     }
     var setNumber = opened.set;
     var titleEl = doc.getElementById("universe-title");

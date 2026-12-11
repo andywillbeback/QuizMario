@@ -1,6 +1,6 @@
 /* Due-today and wrong-book queues for 聚光单词.
  * Loaded before game.js. Also require()-able from node tests.
- * SM-2 grades stay in srs-rules.js (0 Again, 1 Good, 2 Easy). No FSRS.
+ * FSRS-5 (ts-fsrs) grades & D/S scheduling live in srs-rules.js (0 Again, 1 Good, 2 Easy).
  *
  * 今日到期
  *   Opened groups are sets the student can enter: 0 <= levelIdx < unlockedLevel.
@@ -61,7 +61,9 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.QuizMarioQueues = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  var WRONG_BOOK_GRADUATE = 3;
+  var WRONG_BOOK_GRADUATE = 2;
+  var DUE_PASS_GRADUATE = 1;
+  var MUST_DAILY_CAP = 300;
 
   function lemmaKey(track, word) {
     var api = typeof globalThis !== "undefined" ? globalThis.QuizMarioSense : null;
@@ -317,10 +319,18 @@
           levelIdx: group.levelIdx,
           word: w,
           dueAt: prog.due || 0,
+          stability: Number(prog.stability) || 0,
+          difficulty: Number(prog.difficulty) || 0,
         });
       }
     }
-    out.sort(function (a, b) { return (a.dueAt || 0) - (b.dueAt || 0); });
+    out.sort(function (a, b) {
+      var byDue = (a.dueAt || 0) - (b.dueAt || 0);
+      if (byDue) return byDue;
+      var byDiff = (b.difficulty || 0) - (a.difficulty || 0);
+      if (byDiff) return byDiff;
+      return (a.stability || 0) - (b.stability || 0);
+    });
     return out;
   }
 
@@ -485,7 +495,7 @@
     var row = book[key];
     if (row && row.held && row.day === day) return { hold: book, held: true, streak: row.streak };
     var streak = row && row.day === day && !row.held ? (row.streak || 0) + 1 : 1;
-    var held = streak >= WRONG_BOOK_GRADUATE;
+    var held = streak >= DUE_PASS_GRADUATE;
     book[key] = { streak: streak, day: day, held: held };
     return { hold: book, held: held, streak: streak };
   }
@@ -514,7 +524,7 @@
     var row = book[String(cardKey || "")];
     if (!row || row.held || row.day !== String(day || "")) return 0;
     var streak = row.streak || 0;
-    if (streak < 1 || streak >= WRONG_BOOK_GRADUATE) return 0;
+    if (streak < 1 || streak >= DUE_PASS_GRADUATE) return 0;
     return streak;
   }
 
@@ -607,7 +617,12 @@
       kept.fromContinuing = true;
       merged.push(kept);
     }
-    return orderMustBands(merged, opts);
+    var ordered = orderMustBands(merged, opts);
+    var cap = opts.maxItems == null ? MUST_DAILY_CAP : Number(opts.maxItems);
+    if (isFinite(cap) && cap > 0 && ordered.length > cap) {
+      return ordered.slice(0, cap);
+    }
+    return ordered;
   }
 
   /** One correct rating inside 错词本 or 今日必练. Three in a row leaves today's queue and keeps the row. */
@@ -650,6 +665,8 @@
 
   return {
     WRONG_BOOK_GRADUATE: WRONG_BOOK_GRADUATE,
+    DUE_PASS_GRADUATE: DUE_PASS_GRADUATE,
+    MUST_DAILY_CAP: MUST_DAILY_CAP,
     lemmaKey: lemmaKey,
     isOpenedGroup: isOpenedGroup,
     continueTarget: continueTarget,

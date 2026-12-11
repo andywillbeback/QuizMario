@@ -1,4 +1,4 @@
-/* On-demand sets for 中考, 高考, 雅思 and 原版核心.
+/* On-demand sets for 中考, 高考, 雅思, 四级 and 原版核心.
  * The directory is a small script. Each set is its own file, prefetched after
  * login and cached by the service worker. Learner progress is never stored here.
  */
@@ -10,7 +10,7 @@
   "use strict";
   return function create(host) {
     var VERSION = "20261113-set1";
-    var NAMES = { zhongkao: "中考", gaokao: "高考", ielts: "雅思", core: "原版核心" };
+    var NAMES = { zhongkao: "中考", gaokao: "高考", ielts: "雅思", cet4: "四级", core: "原版核心" };
     var tracks = host.VOCAB_TRACKS || (host.VOCAB_TRACKS = []);
     var inflight = Object.create(null);
     var queue = [];
@@ -72,6 +72,7 @@
         if (meta && !found.entryCount) found.entryCount = meta.entryCount;
         return found;
       }
+      var before = { zhongkao: "gaokao", gaokao: "ielts", ielts: findTrack("cet4") ? "cet4" : "core", cet4: "core", core: "ket" };
       if (!found) {
         found = {
           id: id,
@@ -82,8 +83,16 @@
           lazy: true,
           loaded: false,
         };
-        var before = { zhongkao: "gaokao", gaokao: "ielts", ielts: "core", core: "ket" };
         place(found, before[id]);
+      } else if (!found.manifestReady && count > 0) {
+        // Replace legacy inline stubs (such as the 2-set cet4 placeholder in tracks.js)
+        // once when switching to manifest-backed lazy sets, without clearing fetched sets.
+        found.sets = [];
+        if (before[id]) {
+          var cur = tracks.indexOf(found);
+          if (cur >= 0) tracks.splice(cur, 1);
+          place(found, before[id]);
+        }
       }
       found.lazy = true;
       found.loaded = false;
@@ -101,7 +110,8 @@
 
     function attach() {
       var man = manifest();
-      ["ielts", "gaokao", "zhongkao", "core"].forEach(function (id) {
+      ["core", "cet4", "ielts", "gaokao", "zhongkao"].forEach(function (id) {
+        if (id === "cet4" && man && man.tracks && !man.tracks[id]) return;
         stub(id, man && man.tracks && man.tracks[id]);
       });
       var exams = [];

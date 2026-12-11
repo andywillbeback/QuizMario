@@ -22,7 +22,7 @@
   details.append(title, mode, status, list, previous, next);
   home.append(details);
   var active = '', generation = 0, page = 0;
-  var tracks = {zhongkao:'中考', gaokao:'高考', ielts:'雅思'};
+  var tracks = {zhongkao:'中考', gaokao:'高考', ielts:'雅思', cet4:'四级'};
   var stages = {Recognize:'辨认', Repair:'改错', Rebuild:'自主重建', Vary:'变换情境', Transfer:'段落迁移'};
 
   var authOwner = '';

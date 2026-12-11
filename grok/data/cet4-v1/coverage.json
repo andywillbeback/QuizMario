@@ -1,0 +1,54 @@
+{
+  "version": "2026-12-12-cet4-v1",
+  "bank_version": "20261113-set1",
+  "mode": "composite_local_v1",
+  "word_count": 5327,
+  "phrase_count": 2029,
+  "entry_count": 7356,
+  "set_count": 149,
+  "set_size_max": 50,
+  "tier_counts": {
+    "starter": {
+      "cards": 100,
+      "sets": 2
+    },
+    "nawl_extension": {
+      "cards": 712,
+      "sets": 15
+    },
+    "ngsl_extension": {
+      "cards": 432,
+      "sets": 9
+    },
+    "gaokao_foundation": {
+      "cards": 4083,
+      "sets": 82
+    },
+    "collocations": {
+      "cards": 2029,
+      "sets": 41
+    }
+  },
+  "source_counts": {
+    "Existing QuizMario gaokao bilingual bank": 3550,
+    "Word Atlas CC BY 4.0": 1869,
+    "Word Atlas collocation and bilingual context CC BY 4.0": 1294,
+    "QuizMario original bilingual supplement 2026-11-09": 299,
+    "Existing QuizMario zhongkao bilingual bank": 143,
+    "Word Atlas context; product gloss correction": 89,
+    "Existing QuizMario bilingual bank": 64,
+    "QuizMario original IELTS collocation 2026-11-09": 35,
+    "Word Atlas; existing QuizMario bilingual correction": 12,
+    "Existing QuizMario tracks.js cet4 starter; IPA and bilingual supplement": 1
+  },
+  "ipa_count": 6027,
+  "single_ipa_count": 5327,
+  "real_example_count": 7356,
+  "example_zh_count": 7356,
+  "related_card_count": 3828,
+  "cross_set_links_total": 2108,
+  "spelling_aliases_merged": 34,
+  "missing_count": 0,
+  "missing_sample": [],
+  "headwords_sha256": "683da30f8ba2fc1bef4a75d4a852b356143dc5ae9573a84eda32f628f8d85da7"
+}

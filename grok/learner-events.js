@@ -113,7 +113,7 @@
     var payload = {};
     if (head) payload.headword = head;
     var item = input.item_id || input.key || input.cardKey || "";
-    var cardTrack = /^(?:(zhongkao|gaokao|ielts|ket|pet)\|)?[0-9]+::.+/.exec(String(item));
+    var cardTrack = /^(?:(zhongkao|gaokao|ielts|cet4|ket|pet)\|)?[0-9]+::.+/.exec(String(item));
     var track = cardTrack ? (cardTrack[1] || "core") : input.track;
     if (track) payload.track = String(track);
     if (input.track && track !== input.track) payload.selected_track = String(input.track);

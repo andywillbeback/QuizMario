@@ -81,7 +81,7 @@ function installQuestionNotebook(root,api){
     $('question-notebook-list').innerHTML=list.map(function(row){
       var h=api.history(row),last=h[h.length-1],band=missFor(row);
       var title=band?'<strong class="miss-word miss-'+band.tone+'">'+esc(row.title)+'</strong><span class="miss-label miss-'+band.tone+'">'+esc(band.label)+'</span>':'<strong>'+esc(row.title)+'</strong>';
-      return '<article class="notebook-entry"><div>'+title+'<span class="notebook-tag">'+'手动收藏 · '+esc({gaokao:'高考',zhongkao:'中考',ielts:'雅思',core:'核心词库'}[row.track]||'其他词库')+'</span></div>'+bankExample(row)+snapshotHtml(last.snapshot,band)+(h.length>1?'<details><summary>查看原题及此前记录（'+(h.length-1)+'份）</summary>'+h.slice(0,-1).map(function(item){return '<section class="question-notebook-history">'+snapshotHtml(item.snapshot,null)+'</section>';}).join('')+'</details>':'')+'<button class="ghost" type="button" data-question-archive="'+esc(row.id)+'">'+(row.archived?'恢复到错题本':'移出错题本')+'</button></article>';
+      return '<article class="notebook-entry"><div>'+title+'<span class="notebook-tag">'+'手动收藏 · '+esc({gaokao:'高考',zhongkao:'中考',ielts:'雅思',cet4:'四级',core:'核心词库'}[row.track]||'其他词库')+'</span></div>'+bankExample(row)+snapshotHtml(last.snapshot,band)+(h.length>1?'<details><summary>查看原题及此前记录（'+(h.length-1)+'份）</summary>'+h.slice(0,-1).map(function(item){return '<section class="question-notebook-history">'+snapshotHtml(item.snapshot,null)+'</section>';}).join('')+'</details>':'')+'<button class="ghost" type="button" data-question-archive="'+esc(row.id)+'">'+(row.archived?'恢复到错题本':'移出错题本')+'</button></article>';
     }).join('')||'<p class="sub">还没有收藏的题目。在题旁点“收藏本题”，即可留在这里。</p>';
   }
   function close(){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
