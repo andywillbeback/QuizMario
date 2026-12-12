@@ -409,7 +409,7 @@
         "<td>" + st.touched + "</td>" +
         "<td>" + (st.practiceTotal == null ? "—" : st.practiceTotal.toLocaleString("zh-CN")) + "</td>" +
         "<td>" + practiceTodayText(st) + "</td>" +
-        "<td>" + (st.mastery == null ? "—" : st.mastery) + "</td>" +
+        "<td>" + api.rosterAccuracyText(st) + "</td>" +
         "<td>" + api.reviewDueCount(st.forget) + "</td>" +
         "<td>" + st.weakCount + "</td>" +
         "<td>" + (st.active7 ? "活跃" : "—") + "</td>" +
@@ -798,7 +798,10 @@
     } else if (data && detailById) {
       var list = data.students || [];
       for (var j = 0; j < list.length; j++) {
-        if (detailById[list[j].id]) list[j].full = detailById[list[j].id];
+        if (detailById[list[j].id]) {
+          list[j].full = detailById[list[j].id];
+          api.fillLifetimeAccuracy(list[j], list[j].full);
+        }
       }
     }
     board = data;

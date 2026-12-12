@@ -1042,6 +1042,53 @@
   }
 
   /**
+   * Lifetime roster accuracy from every save.daily bucket.
+   * Correct is c. Attempts are c + w + unk. 不会 is an attempt and is not correct.
+   * rc, rw, and n are not extra answers. This is not accuracySeries (近7日),
+   * and answer events are not added in when a day is missing.
+   */
+  function lifetimeAccuracy(save) {
+    var daily = asObject(save && save.daily);
+    var keys = Object.keys(daily);
+    var correct = 0;
+    var attempts = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var sample = dailyAttempt(daily[keys[i]]);
+      correct += sample.good;
+      attempts += sample.n;
+    }
+    return { correct: correct, attempts: attempts };
+  }
+
+  /**
+   * Roster cell for lifetimeAccuracy.
+   * No attempts, or no lifetime totals yet, is —.
+   * More than 0 and fewer than MIN_SAMPLE is 样本不足, never a percent and never 0.
+   * Otherwise a whole percent. A real 0% still has the % sign.
+   */
+  function rosterAccuracyText(st) {
+    var acc = st && st.accuracyLifetime;
+    if (!acc || typeof acc !== "object") return "—";
+    var attempts = Number(acc.attempts);
+    var correct = Number(acc.correct);
+    if (!isFinite(attempts) || !isFinite(correct) || attempts < 0 || correct < 0 || correct > attempts) return "—";
+    if (attempts === 0) return "—";
+    if (attempts < MIN_SAMPLE) return "样本不足";
+    return Math.round(correct / attempts * 100) + "%";
+  }
+
+  /**
+   * Overview refresh rows replace the table. When that payload has no lifetime
+   * totals yet, keep the figure already measured from the full save.
+   * A present overview total wins: it was just read, and a 0-attempt object is real.
+   */
+  function fillLifetimeAccuracy(row, full) {
+    if (!row || row.accuracyLifetime) return row;
+    if (full && full.accuracyLifetime) row.accuracyLifetime = full.accuracyLifetime;
+    return row;
+  }
+
+  /**
    * One point per day in the window. A day with fewer than MIN_SAMPLE attempts
    * is null, never 0. Daily counts and event counts are not added together.
    * 不会 sits in the denominator.
@@ -2030,6 +2077,7 @@
       practiceToday: practiceTodayCount(save, now),
       learned: learned,
       mastery: mastery,
+      accuracyLifetime: lifetimeAccuracy(save),
       streak: num(save.streak),
       bestStreak: num(save.bestStreak),
       points: num(save.points),
@@ -2102,7 +2150,7 @@
     var progress = (payload && payload.progress) || [];
     var events = (payload && payload.events) || [];
     var students = (board && board.students) || [];
-    var fields = ["touched","practiceTotal","practiceToday","learned","mastery","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
+    var fields = ["touched","practiceTotal","practiceToday","learned","mastery","accuracyLifetime","weakCount","weak","abilities","forget","answers7","practice7","answerEvents7","wrongBookEvents7","inventory","trackContext"];
     progress.forEach(function (source) {
       var row = students.filter(function (s) {return s.id === source.user_id;})[0];
       if (!row) {errors.push("missing-student");return;}
@@ -2232,6 +2280,8 @@
         track_label: snap.row.trackLabel || "待核对",
         touched: snap.row.touched,
         practice_total: pack.hasProgress ? snap.row.practiceTotal : null,
+        accuracy_correct: snap.row.accuracyLifetime.correct,
+        accuracy_attempts: snap.row.accuracyLifetime.attempts,
         credit: creditSum(pack.save.cards),
         mastery_bins: snap.masteryBins,
         forget: { due: num(fq.due), overdue: num(fq.overdue), learning: num(fq.learning), solid: num(fq.solid) },
@@ -2273,6 +2323,26 @@
     if (raw.indexOf("@") >= 0) return maskEmail(raw);
     if (raw) return raw;
     return learnerLabel(id, "");
+  }
+
+  /**
+   * Lifetime totals shipped beside the 7-day daily object.
+   * Missing both fields means this overview was built before those sums existed:
+   * leave the cell unknown. Do not sum src.daily — that object is only the window.
+   * One field, a negative, or correct > attempts fails closed.
+   */
+  function overviewAccuracy(src) {
+    src = src || {};
+    var hasCorrect = src.accuracy_correct != null && src.accuracy_correct !== "";
+    var hasAttempts = src.accuracy_attempts != null && src.accuracy_attempts !== "";
+    if (!hasCorrect && !hasAttempts) return null;
+    if (!hasCorrect || !hasAttempts) throw new Error("正确率校验未通过，请刷新。");
+    var correct = Number(src.accuracy_correct);
+    var attempts = Number(src.accuracy_attempts);
+    if (!isFinite(correct) || !isFinite(attempts) || correct < 0 || attempts < 0 || correct > attempts) {
+      throw new Error("正确率校验未通过，请刷新。");
+    }
+    return { correct: correct, attempts: attempts };
   }
 
   /** Class overview only. Per-student detail and the parent pack wait for the full snapshot. */
@@ -2327,6 +2397,7 @@
         throw new Error("总练习量校验未通过，请刷新。");
       }
       practiceSum += practiceTotal || 0;
+      var accuracyLifetime = overviewAccuracy(src);
       var save = { daily: asObject(src.daily), studyDaily: asObject(src.study_daily) };
       var studied = studyMinuteSeries(save, sessionEventsFromMap(src.session_end_ms), when);
       for (var m = 0; m < studied.minutes.length && m < duration.length; m++) {
@@ -2364,6 +2435,7 @@
         practiceTotal: practiceTotal,
         practiceToday: practiceTodayCount(save, when),
         mastery: mastery,
+        accuracyLifetime: accuracyLifetime,
         active7: answers > 0 || studied.total > 0 || !!src.event_active,
         updatedAt: src.updated_at ? formatWhen(src.updated_at) : "",
         forget: {
@@ -2676,6 +2748,9 @@
     answerModeMix: answerModeMix,
     studentModeMix: studentModeMix,
     accuracySeries: accuracySeries,
+    lifetimeAccuracy: lifetimeAccuracy,
+    rosterAccuracyText: rosterAccuracyText,
+    fillLifetimeAccuracy: fillLifetimeAccuracy,
     studentChartSpecs: studentChartSpecs,
     classCsv: classCsv,
     studentReportHtml: studentReportHtml,
