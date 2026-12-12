@@ -84,6 +84,8 @@
       var todayKey = localDayKey(Date.now());
       var dayObj = sv.daily && typeof sv.daily === "object" ? sv.daily[todayKey] : null;
       var todayAnswers = 0;
+      // c/w/unk are the counted practice total. Rapid misses and a repeat
+      // miss on the same card today are omitted when the answer is saved.
       if (dayObj && typeof dayObj === "object") {
         todayAnswers = num(dayObj.c) + num(dayObj.w) + num(dayObj.unk);
       }

@@ -291,10 +291,13 @@
 
   /**
    * 今日练习量. Same answer unit as 累计答题 and the daily part of 总练习量:
-   * save.daily[today].c + w + unk. rc/rw classify those same answers as
-   * cross-day reviews, and n only marks the new-card subset, so neither is
-   * added again. Spelling, polysemy, and collocation stay in the lifetime
-   * total; those counters have no day key.
+   * save.daily[today].c + w + unk. Those three counters are the counted
+   * practice total: a rapid 答错 or 不会, and another 答错 or 不会 on a card
+   * that already counted today, are left out when the answer is recorded.
+   * rc/rw classify retention separately, and n only marks the new-card subset
+   * of a counted answer, so neither is added again. Learner events still
+   * keep every submission. Spelling, polysemy, and collocation stay in the
+   * lifetime total; those counters have no day key.
    * "Today" is the viewer's local calendar day, the same clock dayWindow
    * already uses for 近7日 (browser-local Y-M-D, not a fixed timezone).
    * No bucket for that day is 0: nothing was recorded, which is the daily
@@ -303,6 +306,17 @@
   function practiceTodayCount(save, now) {
     var today = dayWindow(now, 1).labels[0];
     return dailyAnswers(asObject(save && save.daily)[today]);
+  }
+
+  /**
+   * Teacher-only. True when this local day already recorded 3 consecutive
+   * rapid misses (答错 or 不会 within 2400 ms). A slower miss does not set it.
+   * Yesterday's flag does not carry over. The class leaderboard does not read this.
+   */
+  function rapidWeakToday(save, now) {
+    var today = dayWindow(now, 1).labels[0];
+    var bucket = asObject(asObject(save && save.daily)[today]);
+    return bucket.rapidFlag === true;
   }
 
   // Saved counters for a mode can describe the same answers. Take the
@@ -2028,6 +2042,7 @@
       touched: touched,
       practiceTotal: recordedPracticeTotal(save, touched),
       practiceToday: practiceTodayCount(save, now),
+      rapidWeak: rapidWeakToday(save, now),
       learned: learned,
       mastery: mastery,
       streak: num(save.streak),
@@ -2363,6 +2378,7 @@
         touched: touched,
         practiceTotal: practiceTotal,
         practiceToday: practiceTodayCount(save, when),
+        rapidWeak: rapidWeakToday(save, when),
         mastery: mastery,
         active7: answers > 0 || studied.total > 0 || !!src.event_active,
         updatedAt: src.updated_at ? formatWhen(src.updated_at) : "",

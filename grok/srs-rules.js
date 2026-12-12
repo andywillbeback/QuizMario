@@ -126,7 +126,66 @@
     return clean ? "hit" : "miss";
   }
 
-  /** Fold one answer into a daily bucket.「不会」increments unk, not w. */
+  /**
+   * A miss submitted this fast is not a counted practice answer.
+   * Same threshold as the student-facing fast-miss meme (grok/dramatic-memes.js).
+   * The teacher flag is not that meme: it needs consecutive rapid misses, not any misses.
+   */
+  var RAPID_MISS_MS = 2400;
+  /** 「连续多次快速错误」: three rapid misses in a row, on this local day. */
+  var RAPID_RUN_MIN = 3;
+
+  function safeWordKey(key) {
+    var text = typeof key === "string" ? key.trim() : "";
+    if (!text || text.length > 200) return "";
+    if (text === "__proto__" || text === "constructor" || text === "prototype") return "";
+    return text;
+  }
+
+  /** wrong / 不会 only. A fast correct is a real answer. elapsed 0 means the timer was missing. */
+  function isRapidMiss(outcome, elapsedMs) {
+    if (outcome !== "wrong" && outcome !== "unknown") return false;
+    var ms = Number(elapsedMs);
+    return isFinite(ms) && ms > 0 && ms <= RAPID_MISS_MS;
+  }
+
+  /**
+   * Consecutive rapid misses on this day bucket. A correct answer or a slower
+   * miss resets the run. rapidFlag stays for the rest of this local day.
+   */
+  function observeRapidRun(day, opts) {
+    opts = opts || {};
+    if (!day || typeof day !== "object") day = {};
+    var outcome = attemptOutcome(opts, !!opts.correct);
+    var rapid = isRapidMiss(outcome, opts.elapsedMs);
+    if (rapid) {
+      day.rapidStreak = (Number(day.rapidStreak) || 0) + 1;
+      if (day.rapidStreak >= RAPID_RUN_MIN) day.rapidFlag = true;
+    } else {
+      day.rapidStreak = 0;
+    }
+    return { day: day, rapid: rapid, streak: day.rapidStreak || 0, rapidFlag: day.rapidFlag === true };
+  }
+
+  function alreadyCountedMiss(day, wordKey) {
+    var raw = day && day.countedMiss;
+    if (!wordKey || !raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    return Object.prototype.hasOwnProperty.call(raw, wordKey) && Number(raw[wordKey]) > 0;
+  }
+
+  function markCountedMiss(day, wordKey) {
+    if (!wordKey) return;
+    if (!day.countedMiss || typeof day.countedMiss !== "object" || Array.isArray(day.countedMiss)) {
+      day.countedMiss = {};
+    }
+    day.countedMiss[wordKey] = 1;
+  }
+
+  /**
+   * Fold one answer into a daily bucket.「不会」increments unk, not w.
+   * countPractice:false records retention only. The competition tally
+   * (c / w / unk) and the new-card marker n stay put.
+   */
   function applyDailyAnswer(day, prog, opts) {
     opts = opts || {};
     if (!day || typeof day !== "object") day = {};
@@ -137,14 +196,42 @@
     if (day.n == null) day.n = 0;
     if (day.unk == null) day.unk = 0;
     var outcome = attemptOutcome(opts, !!opts.correct);
-    if (outcome === "unknown") day.unk += 1;
-    else if (outcome === "correct") day.c += 1;
-    else day.w += 1;
-    if (prog && isNewCard(prog)) day.n += 1;
+    var countPractice = opts.countPractice !== false;
+    if (countPractice) {
+      if (outcome === "unknown") day.unk += 1;
+      else if (outcome === "correct") day.c += 1;
+      else day.w += 1;
+      if (prog && isNewCard(prog)) day.n += 1;
+    }
     var verdict = retentionVerdict(prog, opts);
     if (verdict === "hit") day.rc += 1;
     else if (verdict === "miss") day.rw += 1;
-    return { day: day, verdict: verdict, outcome: outcome };
+    return { day: day, verdict: verdict, outcome: outcome, counted: countPractice };
+  }
+
+  /**
+   * Counted practice for 今日练习 and the class leaderboard (c + w + unk).
+   * A rapid miss does not count. Another miss on a card that already has a
+   * counted miss today does not count either. Correct answers still count.
+   * Retention rc/rw still updates. SRS schedule() is separate and is not called here.
+   * Three consecutive rapid misses set rapidFlag on this day bucket.
+   */
+  function noteCountedPractice(day, prog, opts) {
+    opts = opts || {};
+    if (!day || typeof day !== "object") day = {};
+    var outcome = attemptOutcome(opts, !!opts.correct);
+    var wordKey = safeWordKey(opts.wordKey);
+    var rapid = isRapidMiss(outcome, opts.elapsedMs);
+    var farmed = (outcome === "wrong" || outcome === "unknown") && alreadyCountedMiss(day, wordKey);
+    var countPractice = !(rapid || farmed);
+    observeRapidRun(day, opts);
+    var logged = applyDailyAnswer(day, prog, Object.assign({}, opts, { countPractice: countPractice }));
+    if (countPractice && (outcome === "wrong" || outcome === "unknown")) markCountedMiss(day, wordKey);
+    logged.counted = countPractice;
+    logged.rapid = rapid;
+    logged.farmed = farmed;
+    logged.rapidFlag = day.rapidFlag === true;
+    return logged;
   }
 
   /**
@@ -354,7 +441,12 @@
     isDue: isDue,
     calendarDay: calendarDay,
     retentionVerdict: retentionVerdict,
+    RAPID_MISS_MS: RAPID_MISS_MS,
+    RAPID_RUN_MIN: RAPID_RUN_MIN,
+    isRapidMiss: isRapidMiss,
+    observeRapidRun: observeRapidRun,
     applyDailyAnswer: applyDailyAnswer,
+    noteCountedPractice: noteCountedPractice,
     noteLegacyMastery: noteLegacyMastery,
     schedule: schedule,
     cardCredit: cardCredit,

@@ -152,6 +152,25 @@
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
   }
   [hidden] { display: none !important; }
+  .name-with-flag { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; vertical-align: middle; }
+  .paramecium-flag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 8px 1px 2px; border-radius: 999px;
+    background: rgba(163, 230, 53, 0.14); color: #d9f99d;
+    font-size: .75rem; font-weight: 700; line-height: 1.2;
+    border: 1px solid rgba(163, 230, 53, 0.45);
+  }
+  .paramecium-flag img {
+    width: 28px; height: 28px; border-radius: 8px; display: block;
+    animation: paramecium-wiggle 1.1s ease-in-out infinite;
+  }
+  @keyframes paramecium-wiggle {
+    0%, 100% { transform: rotate(-8deg) translateY(0); }
+    50% { transform: rotate(7deg) translateY(-2px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .paramecium-flag img { animation: none; }
+  }
   @media (max-width: 800px) {
     .cards, .chart-grid, .detail-grid { grid-template-columns: 1fr; }
     .span-2 { grid-column: auto; }
@@ -257,7 +276,7 @@
       <table id="students">
         <thead>
           <tr>
-            <th>学员</th><th>姓名</th><th>词库</th><th title="同一卡片只计一次">已练卡片</th><th title="云存档中所有词库累计答题次数，同一卡片答多次会累计">总练习量（次）</th><th title="今天的答题次数（答对 + 答错 + 不会），一个本地日历日。同一张卡答多次会累计。">今日练习量</th><th>进度指数</th><th>待复习数量</th><th>薄弱</th><th>近7日</th><th>更新</th>
+            <th>学员</th><th>姓名</th><th>词库</th><th title="同一卡片只计一次">已练卡片</th><th title="云存档中所有词库累计答题次数，同一卡片答多次会累计">总练习量（次）</th><th title="今天计入排行的答题次数（答对 + 答错 + 不会），一个本地日历日。过快的答错或不会，以及同一张卡当天已经计入过的再次答错或不会，不增加这个数。每次提交仍留在答题事件里。">今日练习量</th><th>进度指数</th><th>待复习数量</th><th>薄弱</th><th>近7日</th><th>更新</th>
           </tr>
         </thead>
         <tbody id="student-body"></tbody>
@@ -356,7 +375,7 @@
 <script src="cloud-client.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="sync-core.js?v=20261120-ise1"></script>
-<script src="study-metrics.js?v=20261205-practice-today1"></script>
-<script src="teacher.js?v=20261205-practice-today1"></script>
+<script src="study-metrics.js?v=20261212-spamcount1"></script>
+<script src="teacher.js?v=20261212-spamcount1"></script>
 </body>
 </html>
