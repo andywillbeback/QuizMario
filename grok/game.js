@@ -74,6 +74,7 @@
   let currentLevel = 1;
   let queue = [];
   let currentCard = null;
+  let cardShownAt = 0;
   let currentNotebookQuestion = null, lemmaNotebookQuestion = null;
   let killBannerTimer = null;
   let awaiting = false;
@@ -1695,6 +1696,7 @@
     }
     const doEnter = () => {
       if (gen !== playGen || challengeFailed) return;
+      if (card) cardShownAt = Date.now();
       // Silence the previous word before a spelling card, then speak the new one
       // on a later turn so cancel() cannot clip the first syllable.
       // Skip that stop when this card's headword is already the queued read.
@@ -2242,6 +2244,7 @@
     const prog = getProg(currentCard.key);
     // Live 拼写 is always typed. Legacy MC scores stay in spelling.mc via Practice.
     const noted = Practice.noteSpelling(prog, kind, Date.now(), { mode: "typed" });
+    noteAnswerPace(kind, Date.now());
     if (kind === "wrong" || kind === "unknown") rememberMiss(currentCard, prog, kind === "unknown");
     bumpPractice("spelling", kind === "correct");
     if (kind !== "correct") rememberWrongWord(currentCard.word);
@@ -2330,8 +2333,9 @@
       if (sessionDirection === "meaning") bumpPractice("meaning", kind === "correct");
       bumpPractice("hint", kind === "correct" && !(currentCard && currentCard._hintSeen));
       logAnswer(kind === "correct", prog, opts);
-    } else if (Practice.notePolysemy) {
-      Practice.notePolysemy(prog, kind, nowMs);
+    } else {
+      if (Practice.notePolysemy) Practice.notePolysemy(prog, kind, nowMs);
+      noteAnswerPace(kind, nowMs);
     }
     if (kind === "correct") {
       pendingAttempt = opts;
@@ -3315,19 +3319,57 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
-  /** Daily log. rc/rw are cross-day 保持率 only. unk is「不会」, not a wrong pick. */
+  function answerElapsed(now) {
+    if (!cardShownAt) return 0;
+    return Math.max(0, (now || Date.now()) - cardShownAt);
+  }
+
+  function dayBucket(now) {
+    const k = dayKey(now);
+    return save.daily[k] || (save.daily[k] = { c: 0, w: 0, rc: 0, rw: 0, n: 0, unk: 0 });
+  }
+
+  /** A pace-only bucket (rapid flag, no answers) is not a studied day. */
+  function bucketHasAnswers(bucket) {
+    if (!bucket || typeof bucket !== "object") return false;
+    return (bucket.c || 0) + (bucket.w || 0) + (bucket.unk || 0) + (bucket.rc || 0) + (bucket.rw || 0) > 0;
+  }
+
+  /**
+   * Spelling and polysemy do not enter the daily practice tally.
+   * Their pace still feeds the teacher rapid-error flag for this local day.
+   */
+  function noteAnswerPace(kind, now) {
+    if (!SRS.observeRapidRun) return;
+    SRS.observeRapidRun(dayBucket(now), {
+      outcome: kind,
+      correct: kind === "correct",
+      elapsedMs: answerElapsed(now),
+      now: now || Date.now(),
+    });
+  }
+
+  /**
+   * Daily log. rc/rw are cross-day 保持率 only. unk is「不会」, not a wrong pick.
+   * Counted c/w/unk skip a rapid miss and a repeat miss on the same card today.
+   */
   function logAnswer(correct, prog, opts) {
     opts = opts || {};
-    const k = dayKey(opts.now);
-    const d = save.daily[k] || (save.daily[k] = { c: 0, w: 0, rc: 0, rw: 0, n: 0, unk: 0 });
-    SRS.applyDailyAnswer(d, prog, Object.assign({ correct: !!correct }, opts));
+    const now = opts.now || Date.now();
+    const elapsed = opts.elapsedMs != null ? opts.elapsedMs : answerElapsed(now);
+    const wordKey = opts.wordKey || (currentCard && currentCard.key) || "";
+    SRS.noteCountedPractice(dayBucket(now), prog, Object.assign({ correct: !!correct }, opts, {
+      now: now,
+      elapsedMs: elapsed,
+      wordKey: wordKey,
+    }));
   }
 
   function activeStreak() {
     let n = 0;
     const t = new Date(); t.setHours(12, 0, 0, 0);
-    if (!save.daily[dayKey(t.getTime())]) t.setDate(t.getDate() - 1); // today not yet studied: count to yesterday
-    while (save.daily[dayKey(t.getTime())]) { n++; t.setDate(t.getDate() - 1); }
+    if (!bucketHasAnswers(save.daily[dayKey(t.getTime())])) t.setDate(t.getDate() - 1);
+    while (bucketHasAnswers(save.daily[dayKey(t.getTime())])) { n++; t.setDate(t.getDate() - 1); }
     return n;
   }
 
@@ -3380,7 +3422,7 @@
     const guessed = sum(all, "c") + sum(all, "w");
     return {
       streak: activeStreak(),
-      activeDays: Object.keys(save.daily).length,
+      activeDays: Object.keys(save.daily).filter((k) => bucketHasAnswers(save.daily[k])).length,
       learned,
       answers: guessed + sum(all, "unk"),
       acc: guessed ? sum(all, "c") / guessed : null,

@@ -400,11 +400,31 @@
     return n.toLocaleString("zh-CN");
   }
 
+  /** Teacher board only. The class leaderboard does not render this. */
+  function parameciumFlagHtml() {
+    return '<span class="paramecium-flag" title="当天连续多次快速错误">' +
+      '<img src="memes/meme-paramecium.svg?v=20261212-spamcount1" alt="" width="28" height="28" />' +
+      "<span>最弱草履虫</span></span>";
+  }
+
+  function nameWithFlag(label, flagged) {
+    if (!flagged) return label;
+    return '<span class="name-with-flag"><span class="name-flag-text">' + label + "</span>" + parameciumFlagHtml() + "</span>";
+  }
+
+  function setDetailTitle(st) {
+    var el = $("detail-title");
+    if (!el || !st) return;
+    var text = (st.name ? st.name + " · " : "") + (st.email || "学员");
+    if (st.rapidWeak) el.innerHTML = nameWithFlag(esc(text), true);
+    else el.textContent = text;
+  }
+
   function studentRows(list) {
     return list.map(function (st) {
       return "<tr data-id=\"" + esc(st.id) + "\"" + (st.id === selectedId ? " class=\"is-on\"" : "") + ">" +
         "<td>" + esc(st.email) + "</td>" +
-        "<td>" + esc(st.name || "—") + "</td>" +
+        "<td>" + nameWithFlag(esc(st.name || "—"), !!st.rapidWeak) + "</td>" +
         "<td>" + esc(st.trackLabel) + "</td>" +
         "<td>" + st.touched + "</td>" +
         "<td>" + (st.practiceTotal == null ? "—" : st.practiceTotal.toLocaleString("zh-CN")) + "</td>" +
@@ -539,7 +559,7 @@
     show("detail", !!st);
     if (st && st.detailPending) {
       clearStudentCharts();
-      $("detail-title").textContent = (st.name ? st.name + " · " : "") + (st.email || "学员");
+      setDetailTitle(st);
       var waiting = $("detail-summary");
       if (waiting) waiting.textContent = "这名学员的明细还在读取。班级概览已经可以看，读完后这里会补上个人曲线和词表。";
       var waitingNotes = $("detail-data-notes");
@@ -568,7 +588,7 @@
       return;
     }
     var specs = api.studentChartSpecs(st);
-    $("detail-title").textContent = (st.name ? st.name + " · " : "") + st.email;
+    setDetailTitle(st);
     var summary = $("detail-summary");
     if (summary) summary.textContent = st.summary || "";
     var stats = $("detail-stats");
@@ -604,9 +624,9 @@
     var lineHint = $("detail-line-hint");
     if (lineHint) {
       lineHint.textContent = specs.activity.eventData
-        ? "实线是存档 daily 的答题次数（答对 + 答错 + 不会）。虚线是练习事件。两套数字不相加。"
+        ? "实线是存档 daily 的计入次数（答对 + 答错 + 不会）。过快答错、不会，和同一张卡当天的重复答错或不会，不进入实线。虚线是练习事件，含每次提交。两套数字不相加。"
         : (st.lineSource === "daily"
-          ? "折线是存档 daily 的答题次数（答对 + 答错 + 不会）。"
+          ? "折线是存档 daily 的计入次数（答对 + 答错 + 不会）。过快答错、不会，和同一张卡当天的重复答错或不会，不进入这根线。"
           : "这份存档近 7 日没有 daily 答题，折线改用该学员的练习事件。");
     }
     renderRadar(st, specs.radar);
