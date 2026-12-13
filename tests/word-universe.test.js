@@ -72,7 +72,7 @@ check('all 372 units are complete and classified, including 22 phrase-only exam 
   assert.deepEqual(g.lemmas.map(n=>n.key).sort(),expected,track.id+'/'+(i+1));assert.equal(g.themes.reduce((n,t)=>n+t.count,0),expected.length);
   assert.ok(g.lemmas.every(n=>n.category&&g.themes.some(t=>t.id===n.themeId)));
   if(['zhongkao','gaokao'].includes(track.id)&&track.sets[i].every(c=>u.isPhrase(c.word)))phrases++;units++;
- }assert.equal(units,372);assert.equal(phrases,22);
+ }assert.equal(units,375);assert.equal(phrases,25);
 });
 check('gate failures persist and emit phrase-specific events before retry',()=>{
  const source=read('grok/game.js'),gate=related.createCollocGate(),card={...tracks[0].sets[0][0],key:'gaokao|0::advantage'};

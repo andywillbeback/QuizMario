@@ -310,7 +310,7 @@ console.log("review-queues ok");
 {
   const rq = require("../grok/review-queues");
   const notebook = require("../grok/word-notebook");
-  assert.strictEqual(rq.WRONG_BOOK_GRADUATE, 3);
+  assert.strictEqual(rq.WRONG_BOOK_GRADUATE, 2);
   assert.strictEqual(rq.missTone(0), "");
   assert.strictEqual(rq.missTone(1), notebook.missBand(1).tone);
   assert.strictEqual(rq.missTone(2), notebook.missBand(2).tone);
@@ -336,9 +336,6 @@ console.log("review-queues ok");
   let step = rq.noteWrongBookCorrect(book, entry.lemmaKey, 4, { day: day });
   assert.strictEqual(step.graduated, false);
   assert.strictEqual(step.streak, 1);
-  step = rq.noteWrongBookCorrect(book, entry.lemmaKey, 4, { day: day });
-  assert.strictEqual(step.graduated, false);
-  assert.strictEqual(step.streak, 2);
   assert.strictEqual(book[entry.lemmaKey].active, true);
   step = rq.noteWrongBookCorrect(book, entry.lemmaKey, 4, { day: day });
   assert.strictEqual(step.graduated, true);
@@ -348,7 +345,7 @@ console.log("review-queues ok");
   assert.strictEqual(book[entry.lemmaKey].watchedDay, day);
   assert.strictEqual(book[entry.lemmaKey].lemma, "alpha");
   assert.strictEqual(book[entry.lemmaKey].gloss_zh, "阿尔法");
-  assert.strictEqual(book[entry.lemmaKey].note, "保留", "three correct answers keep the notebook row");
+  assert.strictEqual(book[entry.lemmaKey].note, "保留", "two correct answers keep the notebook row");
   assert.strictEqual(rq.activeWrongEntries(book, "zhongkao").length, 0);
 
   const due = [{ key: "zhongkao|0::alpha", word: "alpha", dueAt: T0 }];

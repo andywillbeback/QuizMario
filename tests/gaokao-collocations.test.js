@@ -46,7 +46,7 @@ assert.strictEqual(JSON.stringify(stripRelatedSets(gk.sets.slice(0, 86))), JSON.
 assert.strictEqual(JSON.stringify(gk.titles.slice(0, 86)), JSON.stringify(rgk.titles));
 assert.strictEqual(rgk.sets.flat().length, 4243);
 assert.strictEqual(gk.sets.slice(0, 86).flat().length, 4243);
-assert.strictEqual(zk.sets.length, 69);
+assert.strictEqual(zk.sets.length, 72);
 assert.strictEqual(JSON.stringify(stripRelatedSets(zk.sets.slice(0, 58))), JSON.stringify(rzk.sets));
 
 const fresh = gk.sets.slice(86);

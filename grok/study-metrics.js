@@ -2057,10 +2057,8 @@
           gloss: payload.gloss_zh || "",
         });
       }
-      if (answerOutcome(one)) {
-        var mode = modeLabel(one);
-        modeCounts[mode] = (modeCounts[mode] || 0) + 1;
-      }
+      var mode = modeLabel(one);
+      modeCounts[mode] = (modeCounts[mode] || 0) + 1;
       if (timeline.length < 12) {
         timeline.push({
           at: formatWhen(one.created_at),

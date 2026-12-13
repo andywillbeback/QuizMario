@@ -39,6 +39,7 @@ const ZK_COLLOC = [
   "中考·固定搭配 1", "中考·固定搭配 2", "中考·固定搭配 3", "中考·固定搭配 4",
   "中考·固定搭配 5", "中考·固定搭配 6", "中考·固定搭配 7", "中考·固定搭配 8",
   "中考·固定搭配 9", "中考·固定搭配 10", "中考·固定搭配 11",
+  "中考·固定搭配 12", "中考·固定搭配 13", "中考·固定搭配 14",
 ];
 const GK_COLLOC = [
   "高考·固定搭配 1", "高考·固定搭配 2", "高考·固定搭配 3", "高考·固定搭配 4",
@@ -48,7 +49,7 @@ const GK_COLLOC = [
 
 assert.deepStrictEqual(Array.from(zk.titles.slice(58)), ZK_COLLOC);
 assert.deepStrictEqual(Array.from(gk.titles.slice(86)), GK_COLLOC);
-assert.strictEqual(zk.titles.length, 69);
+assert.strictEqual(zk.titles.length, 72);
 assert.strictEqual(gk.titles.length, 97);
 
 function collocLevels(titles) {

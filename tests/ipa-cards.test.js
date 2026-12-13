@@ -129,7 +129,7 @@ function cardsOf(track) {
     }
   }
   assert.strictEqual(zk.sets.slice(0, 58).flat().length, 2821);
-  assert.strictEqual(zk.sets.slice(58).flat().length, 515);
+  assert.strictEqual(zk.sets.slice(58).flat().length, 645);
   assert.strictEqual(gk.sets.slice(0, 86).flat().length, 4243);
   assert.strictEqual(gk.sets.slice(86).flat().length, 517);
   const able = zk.sets.flat().find((c) => c.word === "able");

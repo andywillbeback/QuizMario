@@ -37,8 +37,8 @@ const rzk = rootTracks.find((t) => t.id === "zhongkao");
 const gk = grok.find((t) => t.id === "gaokao");
 const rgk = rootTracks.find((t) => t.id === "gaokao");
 
-assert.strictEqual(zk.sets.length, 69);
-assert.strictEqual(zk.titles.length, 69);
+assert.strictEqual(zk.sets.length, 72);
+assert.strictEqual(zk.titles.length, 72);
 assert.strictEqual(JSON.stringify(stripRelatedSets(zk.sets.slice(0, 58))), JSON.stringify(rzk.sets));
 assert.strictEqual(JSON.stringify(zk.titles.slice(0, 58)), JSON.stringify(rzk.titles));
 assert.strictEqual(zk.desc, rzk.desc);
@@ -53,12 +53,13 @@ assert.strictEqual(gk.sets.slice(0, 86).flat().length, rgk.sets.flat().length);
 
 const fresh = zk.sets.slice(58);
 const cards = fresh.flat();
-assert.strictEqual(cards.length, 515);
-assert.strictEqual(JSON.stringify(fresh.map((set) => set.length)), JSON.stringify([47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 45]));
+assert.strictEqual(cards.length, 645);
+assert.strictEqual(JSON.stringify(fresh.map((set) => set.length)), JSON.stringify([47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 45, 44, 43, 43]));
 assert.strictEqual(JSON.stringify(zk.titles.slice(58)), JSON.stringify([
   "中考·固定搭配 1", "中考·固定搭配 2", "中考·固定搭配 3", "中考·固定搭配 4",
   "中考·固定搭配 5", "中考·固定搭配 6", "中考·固定搭配 7", "中考·固定搭配 8",
   "中考·固定搭配 9", "中考·固定搭配 10", "中考·固定搭配 11",
+  "中考·固定搭配 12", "中考·固定搭配 13", "中考·固定搭配 14",
 ]));
 
 const list = fs.readFileSync(path.join(root, "data/zhongkao-fixed-collocations-lemmas.csv"), "utf8")
