@@ -1519,41 +1519,47 @@
     var modes = st.modes || { labels: [], counts: [] };
     var accuracy = st.accuracy || { labels: [], scores: [] };
     var specs = studentChartSpecs(st);
+    var accText = rosterAccuracyText(st);
     var lineNote = st.lineSource === "daily"
-      ? (specs.activity.eventData ? "蓝线是每天的答题次数，金线是练习事件。两套数字不相加。" : "折线是近 7 天每天的答题次数。")
-      : "近 7 天存档里没有每日答题，折线改用练习事件次数。";
+      ? "近 7 天每天实际完成的答题次数。"
+      : "近 7 天暂无每日答题汇总，改以练习记录次数展示。";
     var accuracyNote = specs.accuracy.empty
-      ? "近 7 日没有一天达到 " + MIN_SAMPLE + " 次答题，正确率不画成 0。"
-      : "纵轴是 0 到 100。少于 " + MIN_SAMPLE + " 次的日期留空，不记成 0 分。图上的 0 表示那天答完的题都错了。";
+      ? "近 7 日单日答题均少于 " + MIN_SAMPLE + " 次，暂不绘制正确率折线。"
+      : "每日正确率（0–100%），单日少于 " + MIN_SAMPLE + " 次自动留空，不记成 0 分。";
     return "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" +
-      escHtml("聚光单词 · 学情 · " + name) + "</title><style>" +
-      "body{font-family:'PingFang SC','Noto Sans SC','Segoe UI',sans-serif;color:#1c2430;background:#fff;margin:0;padding:28px;line-height:1.65}" +
-      "h1{font-size:1.45rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 6px}" +
+      escHtml("聚光单词 · 学情报告 · " + name) + "</title><style>" +
+      "body{font-family:'PingFang SC','Noto Sans SC','Segoe UI',sans-serif;color:#1c2430;background:#fff;margin:0;padding:26px 22px;line-height:1.65;max-width:900px;margin-left:auto;margin-right:auto}" +
+      "h1{font-size:1.5rem;margin:0 0 6px}h2{font-size:1.05rem;margin:0 0 6px}" +
       ".muted{color:#5c677a;font-size:.88rem;margin:4px 0 8px}" +
-      ".summary{background:#f7f4ec;border:1px solid #eadcba;border-radius:12px;padding:12px 14px;margin:0}" +
-      ".charts{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;align-items:start}" +
+      ".meta-pills{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}" +
+      ".pill{background:#f3f6fb;border:1px solid #e1e8f2;border-radius:999px;padding:4px 11px;font-size:.84rem;color:#2c3a4f}" +
+      ".pill.fsrs{background:#eef6ff;border-color:#c9e0ff;color:#1b4f9c;font-weight:500}" +
+      ".summary{background:#f7f4ec;border:1px solid #eadcba;border-radius:12px;padding:13px 15px;margin:0 0 18px}" +
+      ".charts{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;align-items:start;margin-bottom:14px}" +
       ".chart{min-width:0;margin:0 0 8px}.wide{grid-column:1 / -1}.wide svg{max-width:720px}" +
       "svg{width:100%;max-width:420px;height:auto;display:block;background:#f4f7fb;border-radius:12px}" +
       "table{border-collapse:collapse;width:100%;max-width:640px}td,th{border-bottom:1px solid #e4e8f0;padding:6px 8px;text-align:left}" +
+      "details.more-details{margin:18px 0;padding:12px 14px;border:1px solid #e4e8f0;border-radius:12px;background:#fafbfd}" +
+      "details.more-details summary{cursor:pointer;font-weight:600;color:#2c3a4f;font-size:.94rem}" +
+      "details.more-details .charts{margin-top:14px}" +
       "@media (max-width:640px){.charts{grid-template-columns:1fr}.wide{grid-column:auto}}" +
-      "</style></head><body><h1>" + escHtml(name) + "的学情</h1><p class=\"muted\">账号 " +
-      escHtml(st.email || "—") + (st.cls ? " · 班级 " + escHtml(st.cls) : "") + " · 词库 " +
-      escHtml(st.trackLabel || "—") + " · 待复习数量 " + reviewDueCount(st.forget) +
-      " · 总练习量 " + (st.practiceTotal == null ? "—" : st.practiceTotal + " 次") +
-      " · 报告生成 " + escHtml(generated || "") + "</p><p class=\"muted\">" +
-      escHtml(reportDataNotes(st)) + "</p><h2>简短评价</h2><p class=\"summary\">" +
-      escHtml(st.summary || "") + "</p><div class=\"charts\"><section class=\"chart\"><h2>学情雷达</h2><p class=\"muted\">认词、搭配、产出、巩固。样本少于 " +
-      MIN_SAMPLE + " 次为样本不足，坐标轴为灰色，不记成 0 分。</p>" + svgRadar(axes) +
+      "</style></head><body><h1>" + escHtml(name) + "的学情报告</h1>" +
+      "<div class=\"meta-pills\">" +
+      (st.cls ? "<span class=\"pill\">班级：" + escHtml(st.cls) + "</span>" : "") +
+      "<span class=\"pill\">词库：" + escHtml(st.trackLabel || "—") + "</span>" +
+      "<span class=\"pill\">总练习量：" + (st.practiceTotal == null ? "—" : st.practiceTotal + " 次") + "</span>" +
+      (accText && accText !== "—" ? "<span class=\"pill\">累计正确率：" + escHtml(accText) + "</span>" : "") +
+      "<span class=\"pill\">待复习数量：" + reviewDueCount(st.forget) + "</span>" +
+      "<span class=\"pill fsrs\">记忆引擎：FSRS-5 动态遗忘曲线（达标自动启用个人参数）</span>" +
+      "</div>" +
+      "<p class=\"muted\">报告生成：" + escHtml(generated || "") + "</p>" +
+      "<h2>阶段简评</h2><p class=\"summary\">" +
+      escHtml(st.summary || "") + "</p><div class=\"charts\"><section class=\"chart\"><h2>学情雷达</h2><p class=\"muted\">认词、搭配、产出、巩固四个维度（单维少于 " +
+      MIN_SAMPLE + " 次显示为样本不足，不记 0 分）。</p>" + svgRadar(axes) +
       "</section><section class=\"chart\"><h2>近7日练习</h2><p class=\"muted\">" + escHtml(lineNote) + "</p>" +
-      svgLine(st.lineLabels, st.line, specs.activity.eventData) +
-      "</section><section class=\"chart\"><h2>近7日学习分钟</h2><p class=\"muted\">可见且最近有操作的练习时间。切到别的标签页、或超过 3 分钟没有点击，都不计入。单位是分钟。</p>" +
+      svgLine(st.lineLabels, st.line, null) +
+      "</section><section class=\"chart\"><h2>近7日学习分钟</h2><p class=\"muted\">真实有效专注时长：切屏或超过 3 分钟无操作均不计入（单位：分钟）。</p>" +
       svgLine(specs.duration.labels, specs.duration.data, null, "近7日学习分钟", "duration") +
-      "</section><section class=\"chart\"><h2>遗忘节点</h2><p class=\"muted\">今日到期、逾期、学习中、已巩固。一张卡只进一栏。这四栏不是雷达的第五轴。雷达仍是认词、搭配、产出、巩固。</p>" +
-      svgBars(specs.forget.labels, specs.forget.data, "遗忘节点", "forget", FORGET_COLORS) +
-      "</section><section class=\"chart\"><h2>掌握度</h2><p class=\"muted\">已接触词的掌握星级：0、0.5、1、2、3。未学的新词不在图里。</p>" +
-      svgBars(MASTERY_LABELS, st.masteryBins || [0, 0, 0, 0, 0]) +
-      "</section><section class=\"chart\"><h2>题型占比</h2><p class=\"muted\">只统计答题。到期信号不计入。</p>" +
-      svgDonut(modes.labels, modes.counts) +
       "</section><section class=\"chart wide\"><h2>近7日正确率</h2><p class=\"muted\">" + escHtml(accuracyNote) + "</p>" +
       svgAccuracy(accuracy.labels, accuracy.scores) +
       "</section></div>" + inventoryListsHtml(st.inventory || {
@@ -1561,7 +1567,16 @@
         learned: [],
         weak: weakRows,
       }, { report: true, limit: 20 }) +
-      "<p class=\"muted\">本页由聚光单词教师看板根据已经加载的学习记录生成，给家长阅读。不含登录凭证。</p></body></html>";
+      "<details class=\"more-details\"><summary>展开详细学习分布与统计口径（复习节奏 / 掌握星级 / 题型占比）</summary>" +
+      "<div class=\"charts\"><section class=\"chart\"><h2>遗忘节点</h2><p class=\"muted\">今日到期、待优先巩固（逾期）、学习中、已巩固。一张卡只进一栏；这四栏独立于学情雷达（非雷达第五轴）。</p>" +
+      svgBars(specs.forget.labels, specs.forget.data, "遗忘节点", "forget", FORGET_COLORS) +
+      "</section><section class=\"chart\"><h2>掌握度</h2><p class=\"muted\">已接触词的掌握星级（0–3 星），未学新词不计入。</p>" +
+      svgBars(MASTERY_LABELS, st.masteryBins || [0, 0, 0, 0, 0]) +
+      "</section><section class=\"chart\"><h2>题型占比</h2><p class=\"muted\">各类练习答题的次数占比。</p>" +
+      svgDonut(modes.labels, modes.counts) +
+      "</section></div>" +
+      "<p class=\"muted\">" + escHtml(reportDataNotes(st)) + "</p></details>" +
+      "<p class=\"muted\">由聚光单词 · FSRS-5 动态记忆系统生成，仅供家长了解近期学习情况。</p></body></html>";
   }
 
   function reportDataNotes(st) {
