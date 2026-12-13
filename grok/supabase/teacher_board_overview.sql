@@ -27,6 +27,10 @@
 -- when it is among that learner's latest 12 non-session events (到期信号).
 -- Weak scores use max(card wrongs, wrong-answer events), not the sum, and a
 -- wrong-book mark alone scores 1. That is the study-metrics.js rule.
+--
+-- accuracy_correct / accuracy_attempts are lifetime save.daily sums: c, and
+-- c + w + unk, for every day in the save. 不会 counts in the denominator.
+-- rc, rw, and n are not answers. This is not the 7-day daily object below.
 
 create or replace function public.teacher_class_board_overview(tz_offset_minutes integer default 0)
 returns jsonb
@@ -243,6 +247,23 @@ begin
       select sum(coalesce((b.value->>'c')::numeric, 0)
         + coalesce((b.value->>'w')::numeric, 0)
         + coalesce((b.value->>'unk')::numeric, 0)) as n
+      from jsonb_each(case when jsonb_typeof(p.save->'daily') = 'object'
+        then p.save->'daily' else '{}'::jsonb end) b
+    ) daily
+  ),
+  accuracy_roll as (
+    select p.user_id,
+      coalesce(daily.correct, 0) as correct,
+      coalesce(daily.attempts, 0) as attempts
+    from public.user_progress p
+    cross join lateral (
+      select
+        sum(coalesce((b.value->>'c')::numeric, 0)) as correct,
+        sum(
+          coalesce((b.value->>'c')::numeric, 0)
+          + coalesce((b.value->>'w')::numeric, 0)
+          + coalesce((b.value->>'unk')::numeric, 0)
+        ) as attempts
       from jsonb_each(case when jsonb_typeof(p.save->'daily') = 'object'
         then p.save->'daily' else '{}'::jsonb end) b
     ) daily
@@ -533,6 +554,8 @@ begin
         coalesce(tl.label, '待核对') as track_label,
         coalesce(cr.touched, 0) as touched,
         case when pr.total = 0 and coalesce(cr.touched, 0) > 0 then null else pr.total end as practice_total,
+        coalesce(ar.correct, 0) as accuracy_correct,
+        coalesce(ar.attempts, 0) as accuracy_attempts,
         coalesce(cr.credit, 0) as credit,
         jsonb_build_array(
           coalesce(cr.b0, 0), coalesce(cr.b1, 0), coalesce(cr.b2, 0), coalesce(cr.b3, 0), coalesce(cr.b4, 0)
@@ -563,6 +586,7 @@ begin
       left join directory dir on dir.user_id = p.user_id
       left join card_roll cr on cr.user_id = p.user_id
       left join practice_roll pr on pr.user_id = p.user_id
+      left join accuracy_roll ar on ar.user_id = p.user_id
       left join track_label tl on tl.user_id = p.user_id
       left join event_series es on es.user_id = p.user_id
       left join session_active sa on sa.user_id = p.user_id

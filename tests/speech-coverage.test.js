@@ -86,7 +86,9 @@ const safeExample = {
   assert.ok(index.includes('id="card-speak"'), "every card has a speak row");
   assert.ok(game.includes("function renderCardSpeech"));
   assert.ok(game.includes("cardSpeechPlan"));
-  assert.ok(game.includes("🔊 读单词") && game.includes("🔊 读例句"));
+  assert.ok(game.includes("🔊 再听一次") && game.includes("🔊 读例句"));
+  assert.ok(game.includes('document.addEventListener("click", function (event)') &&
+    game.includes("wordSpeech.nudge(word)"), "resume a blocked headword on a completed tap");
   const fill = game.slice(game.indexOf("function fillCardContent"), game.indexOf("function stopChallenge"));
   assert.ok(fill.includes("renderCardSpeech()"), "card speech is painted with the prompt, not only after grade");
   const enter = game.slice(game.indexOf("const doEnter"), game.indexOf("if (firstCardOfSession)"));
@@ -137,8 +139,8 @@ const safeExample = {
   assert.ok(peek.includes("speakTeaching(surface, { example: false, gesture: true })"), "opening a word detail reads only its headword on every tap");
   const buttons = game.slice(game.indexOf("function speakButtons"), game.indexOf("function initV6Ui"));
   assert.ok(buttons.includes("isPlaceholderExample"), "feedback 读例句 skips placeholders");
-  assert.ok(buttons.includes("🔊 读单词") && buttons.includes("🔊 读例句") && buttons.includes("slowSpeakButton"));
-  assert.ok(buttons.includes('data-say-kind="word"') && buttons.includes('data-say-kind="example"'));
+  assert.ok(buttons.includes("replaySpeakButton(card.word)") && buttons.includes("🔊 读例句") && buttons.includes("slowSpeakButton"));
+  assert.ok(game.includes('data-say-kind="word"') && buttons.includes('data-say-kind="example"'));
   assert.ok(game.includes(">慢速</button>"), "slow replay is available on the speak row");
   assert.ok(game.includes("playPartClearCue") && game.includes("if (!voiceOn) return"));
   assert.ok(game.includes('speakLine("Shut down")') && game.includes("announceKillStreak"));

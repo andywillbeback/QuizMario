@@ -99,9 +99,13 @@ const gk = grok.find((t) => t.id === "gaokao");
   assert.ok(game.includes("ipa: w.ipa || \"\"") || game.includes("ipa: w.ipa || ''"));
   assert.ok(game.includes("phrase.card && phrase.card.ipa"));
   assert.ok(game.includes('class="fb-ipa"'));
-  assert.ok(game.includes('escapeHtml(card.word)'), "speak buttons still use the spelling");
+  assert.ok(game.includes("replaySpeakButton(card.word)") &&
+    game.includes("replaySpeakButton(phrase.lemma)"), "replay speaks the visible spelling");
+  const replay = game.slice(game.indexOf("function replaySpeakButton"), game.indexOf("function slowSpeakButton"));
+  assert.ok(replay.includes("escapeHtml(text)"));
   assert.ok(!game.includes("card.ipa") || !/data-say="[^"]*ipa/.test(game));
-  assert.ok(!speech.includes("ipa"), "pronunciation core is untouched");
+  assert.ok(speech.includes("new Utterance(req.text)"), "the teaching voice uses the word text, never IPA");
+  assert.ok(index.includes('id="prompt-core-ipa"') && game.includes("renderCoreVerbIpa(phrase.card)"));
   assert.ok(!read("grok/config.js").includes("ipa"));
 
   const placed = withIpa({ word: "able", pos: "adj.", related: ["be able to"] }, "/ˈeɪbəl/");

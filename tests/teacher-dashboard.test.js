@@ -70,14 +70,23 @@ const rosterHead = html.slice(html.indexOf('<table id="students">'), html.indexO
 assert.ok(
   rosterHead.indexOf("已练卡片") < rosterHead.indexOf("总练习量（次）") &&
   rosterHead.indexOf("总练习量（次）") < rosterHead.indexOf("今日练习量") &&
-  rosterHead.indexOf("今日练习量") < rosterHead.indexOf("进度指数") &&
+  rosterHead.indexOf("今日练习量") < rosterHead.indexOf(">正确率</th>") &&
+  rosterHead.indexOf(">正确率</th>") < rosterHead.indexOf("待复习数量") &&
   rosterHead.indexOf("今日练习量") < rosterHead.indexOf("近7日"),
-  "今日练习量 sits with the practice-volume columns"
+  "正确率 replaces 进度指数 between 今日练习量 and 待复习数量"
 );
+assert.ok(!rosterHead.includes("进度指数"), "the roster header no longer says 进度指数");
+assert.ok(html.includes("平均进度指数"), "the top KPI stays 平均进度指数");
 assert.ok(rosterHead.includes("一个本地日历日"), "今日练习量 tooltip names the window");
 assert.ok(rosterHead.includes("答对 + 答错 + 不会"), "今日练习量 tooltip names the unit");
 assert.ok(js.includes('statChip("今日练习量"'), "detail chip repeats 今日练习量");
 assert.ok(js.includes("practiceTodayText"), "roster cell reads today's practice count");
+const rowsFn = js.slice(js.indexOf("function studentRows"), js.indexOf("function renderTable"));
+assert.ok(rowsFn.includes("api.rosterAccuracyText(st)"), "roster cell prints lifetime accuracy");
+assert.ok(!rowsFn.includes("mastery"), "roster rows no longer print 进度指数");
+assert.ok(js.includes('statChip("进度指数", st.mastery == null ? "—" : st.mastery)'), "detail chip stays 进度指数");
+assert.ok(js.includes('data.kpis.mastery == null ? "—" : String(data.kpis.mastery)'), "KPI value stays the progress index");
+assert.ok(js.includes("fillLifetimeAccuracy"), "an overview refresh keeps a lifetime total already measured");
 assert.ok(js.includes('colspan=\\"11\\"') && !js.includes('colspan=\\"10\\"'), "class rows span the extra column");
 assert.ok(!html.includes("已学会"), "teacher page does not say 已学会");
 assert.ok(js.includes('statChip("待复习数量"'), "detail chips include 待复习数量");
@@ -157,6 +166,12 @@ assert.ok(overviewSql.includes("teacher-board-overview-v1"));
 assert.ok(!/function public\.teacher_class_board_overview[\s\S]{0,240}security definer/.test(overviewSql));
 assert.ok(!/user_metadata/.test(overviewSql), "overview SQL must not authorize from user metadata");
 assert.ok(!/service_role/.test(overviewSql));
+const accuracySql = overviewSql.slice(overviewSql.indexOf("accuracy_roll as ("), overviewSql.indexOf("card_tracks as ("));
+assert.ok(accuracySql.indexOf("accuracy_roll as (") === 0, "overview ships lifetime accuracy sums");
+assert.ok(accuracySql.includes("->>'c'") && accuracySql.includes("->>'w'") && accuracySql.includes("->>'unk'"));
+assert.ok(!accuracySql.includes("from days"), "lifetime accuracy is not the 7-day window");
+assert.ok(!/->>'\s*rc'|->>'\s*rw'|->>'\s*n'/.test(accuracySql), "rc, rw, and n are not attempts");
+assert.ok(overviewSql.includes("as accuracy_correct") && overviewSql.includes("as accuracy_attempts"));
 for (const secret of ["service_role", "eyJ"]) {
   assert.ok(!overviewSql.includes(secret + "_key") && !overviewSql.includes("sb_secret_"));
 }
@@ -273,7 +288,8 @@ function classView(data) {
     students: data.students.map(function (st) {
       return {
         id: st.id, email: st.email, name: st.name, cls: st.cls, trackLabel: st.trackLabel,
-        touched: st.touched, mastery: st.mastery, weakCount: st.weakCount, active7: st.active7,
+        touched: st.touched, mastery: st.mastery, accuracy: api.rosterAccuracyText(st),
+        weakCount: st.weakCount, active7: st.active7,
         updatedAt: st.updatedAt, review: api.reviewDueCount(st.forget),
       };
     }),
@@ -337,6 +353,86 @@ for (const result of [
 assert.throws(function () {
   api.fromOverview(Object.assign({}, cumulativeFacts, { source_counts: { practice_total: 20 } }));
 }, /总练习量校验/);
+
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 0, attempts: 0 } }), "—");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: null }), "—");
+assert.strictEqual(api.rosterAccuracyText({}), "—");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 4, attempts: 4 } }), "样本不足");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 0, attempts: 4 } }), "样本不足", "a thin zero is not shown as 0");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 0, attempts: 5 } }), "0%");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 5, attempts: 5 } }), "100%");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 7, attempts: 8 } }), "88%", "87.5 rounds to a whole percent");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 23, attempts: 25 } }), "92%");
+assert.strictEqual(api.rosterAccuracyText({ accuracyLifetime: { correct: 8, attempts: 10 } }), "80%");
+assert.deepStrictEqual(
+  api.lifetimeAccuracy({ daily: { "2020-01-01": { c: 8, w: 0, unk: 2, rc: 100, rw: 0, n: 50 } } }),
+  { correct: 8, attempts: 10 },
+  "不会 is in the denominator and rc/rw/n are not answers"
+);
+const lifetimeSaves = [
+  { user_id: "lifetime", save: {
+    daily: {
+      "2020-01-01": { c: 8, w: 1, unk: 1, rc: 40, rw: 20, n: 30 },
+      "2020-02-01": { c: 15, w: 0, unk: 0 },
+    },
+    cards: {},
+  } },
+  { user_id: "events-only", save: { daily: {} } },
+];
+const lifetimeEvents = [
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+  { learner_id: "events-only", event_type: "vocab.answer_correct", headword: "spell", payload: {}, created_at: now.toISOString() },
+];
+const lifetimeFull = api.buildBoard(lifetimeSaves, lifetimeEvents, [], now);
+const lifetimeFacts = api.overviewFacts(lifetimeSaves, lifetimeEvents, [], now);
+const lifetimeOverview = api.fromOverview(lifetimeFacts);
+function accuracyCell(board, id) {
+  return api.rosterAccuracyText(board.students.find(function (row) { return row.id === id; }));
+}
+assert.strictEqual(accuracyCell(lifetimeFull, "lifetime"), "92%");
+assert.strictEqual(accuracyCell(lifetimeOverview, "lifetime"), "92%");
+assert.ok(lifetimeFull.students.find(function (row) { return row.id === "lifetime"; }).accuracy.scores.every(function (score) { return score == null; }), "近7日 accuracySeries is not the lifetime column");
+assert.strictEqual(accuracyCell(lifetimeFull, "events-only"), "—", "answer events are not lifetime attempts");
+assert.strictEqual(accuracyCell(lifetimeOverview, "events-only"), "—");
+const windowed = JSON.parse(JSON.stringify(lifetimeFacts));
+windowed.students.forEach(function (row) { row.daily = { "2026-10-24": { c: 1, w: 0, unk: 0 } }; });
+assert.strictEqual(accuracyCell(api.fromOverview(windowed), "lifetime"), "92%", "the 7-day daily object is not the lifetime rate");
+const legacyOverview = JSON.parse(JSON.stringify(lifetimeFacts));
+legacyOverview.students.forEach(function (row) {
+  delete row.accuracy_correct;
+  delete row.accuracy_attempts;
+  row.daily = { "2026-10-24": { c: 20, w: 0, unk: 0 } };
+});
+const legacyBoard = api.fromOverview(legacyOverview);
+assert.strictEqual(legacyBoard.students.find(function (row) { return row.id === "lifetime"; }).accuracyLifetime, null);
+assert.strictEqual(accuracyCell(legacyBoard, "lifetime"), "—", "a windowed daily bucket is not shown as lifetime accuracy");
+const kept = api.fillLifetimeAccuracy(
+  legacyBoard.students.find(function (row) { return row.id === "lifetime"; }),
+  lifetimeFull.students.find(function (row) { return row.id === "lifetime"; })
+);
+assert.strictEqual(api.rosterAccuracyText(kept), "92%", "a later overview refresh keeps the full-save rate");
+const fresh = { accuracyLifetime: { correct: 9, attempts: 10 } };
+api.fillLifetimeAccuracy(fresh, { accuracyLifetime: { correct: 1, attempts: 10 } });
+assert.strictEqual(api.rosterAccuracyText(fresh), "90%", "a present overview total is not replaced");
+const noneYet = { accuracyLifetime: { correct: 0, attempts: 0 } };
+api.fillLifetimeAccuracy(noneYet, { accuracyLifetime: { correct: 9, attempts: 10 } });
+assert.strictEqual(api.rosterAccuracyText(noneYet), "—", "a measured zero is not replaced with another save");
+assert.throws(function () {
+  const bad = JSON.parse(JSON.stringify(lifetimeFacts));
+  bad.students[0].accuracy_correct = 30;
+  api.fromOverview(bad);
+}, /正确率校验/);
+assert.throws(function () {
+  const half = JSON.parse(JSON.stringify(lifetimeFacts));
+  delete half.students[0].accuracy_attempts;
+  api.fromOverview(half);
+}, /正确率校验/);
+assert.strictEqual(api.rosterAccuracyText(api.buildBoard(cumulativeSaves, [], [], now).students.find(function (row) { return row.id === "history"; })), "50%");
+assert.strictEqual(api.rosterAccuracyText(cumulativeOverview.students.find(function (row) { return row.id === "history"; })), "50%");
+assert.strictEqual(api.rosterAccuracyText(cumulativeOverview.students.find(function (row) { return row.id === "new"; })), "—");
 function dayKeyFromOffset(ms, offsetMin) {
   var shifted = new Date(ms - offsetMin * 60000);
   var y = shifted.getUTCFullYear();
@@ -365,6 +461,11 @@ assert.strictEqual(student.inventory.weak[0].score, 2);
 assert.strictEqual(student.inventory.weak[0].gloss, "建议");
 assert.ok(!student.inventory.practiced.some(function (row) { return row.word === "gone" || row.word === "a"; }));
 assert.strictEqual(student.mastery, 75);
+assert.strictEqual(api.rosterAccuracyText(student), "样本不足", "4 lifetime attempts do not become a percent");
+assert.deepStrictEqual(student.accuracyLifetime, { correct: 3, attempts: 4 });
+assert.strictEqual(api.rosterAccuracyText(board.students.find(function (row) { return row.id === "student-b"; })), "—");
+assert.strictEqual(api.rosterAccuracyText(overviewBoard.students.find(function (row) { return row.id === "student-a"; })), "样本不足");
+assert.strictEqual(api.rosterAccuracyText(overviewBoard.students.find(function (row) { return row.id === "student-b"; })), "—");
 assert.strictEqual(student.lineSource, "daily");
 assert.strictEqual(student.line[student.line.length - 1], 4);
 assert.strictEqual(student.practiceToday, 4, "today is c + w + unk, and n is not added");
@@ -593,6 +694,8 @@ assert.ok(richSpecs.activity.eventData, "daily answers and practice events both 
 const csv = api.classCsv(rich);
 assert.ok(csv.indexOf("今日练习量") === -1, "class csv does not gain a roster column");
 assert.ok(csv.indexOf("姓名,邮箱,班级,词库") === 0);
+assert.ok(csv.split("\n")[0].split(",").indexOf("进度指数") >= 0, "export keeps 进度指数");
+assert.strictEqual(csv.split("\n")[0].split(",").indexOf("正确率"), -1, "roster accuracy stays off the export");
 assert.ok(csv.indexOf("待复习数量") > 0);
 assert.ok(csv.indexOf("已学会") === -1, "class csv does not say 已学会");
 const csvHeaders = csv.split("\n")[0].split(",");
@@ -613,6 +716,7 @@ assert.ok(page.indexOf("近7日") > 0);
 assert.ok(page.indexOf("掌握度") > 0);
 assert.ok(page.indexOf("题型占比") > 0);
 assert.ok(page.indexOf("近7日正确率") > 0);
+assert.ok(page.indexOf("进度指数仅对已练卡片作阶段折算，不是正确率") > 0, "parent page still explains 进度指数");
 assert.ok(page.indexOf("简短评价") > 0);
 assert.ok(page.indexOf(li.summary) > 0);
 assert.ok(page.indexOf("薄弱词") > 0);

@@ -944,15 +944,21 @@
       wordSpeech = api.create({
         onBeforeSpeak: function () { speakGen += 1; },
         onState: function (state) {
+          showCardSpeechStatus(state);
           if (state.status === "speaking" && currentCard && !state.example &&
               state.text === currentCard.word && $("screen-play").classList.contains("active")) {
             oralReferencePlayed = true;
           }
         },
       });
-      document.addEventListener("pointerdown", function () {
+      // A completed touch has activated the document; touch pointerdown has
+      // not. Explicit replay/slow/example controls already speak in their click.
+      document.addEventListener("click", function (event) {
+        if (!event.isTrusted || (event.target.closest && event.target.closest(".speak-btn"))) return;
+        const word = headwordOnScreen();
+        if (!word) return;
         try {
-          if (wordSpeech && typeof wordSpeech.nudge === "function") wordSpeech.nudge(headwordOnScreen());
+          wordSpeech.nudge(word);
         } catch (_) {}
       }, true);
     } catch (_) {
@@ -1381,6 +1387,15 @@
     el.hidden = !text;
   }
 
+  function renderCoreVerbIpa(card) {
+    const el = $("prompt-core-ipa");
+    if (!el) return;
+    const api = window.QMPronunciation;
+    const text = card && api && typeof api.coreVerbIpa === "function" ? api.coreVerbIpa(card) : "";
+    el.textContent = text ? "核心动词 " + text : "";
+    el.hidden = !text;
+  }
+
   function promptFacing() {
     if (!currentCard) return { label: "", main: "" };
     if (sessionDirection === "polysemy") {
@@ -1464,18 +1479,24 @@
 
   /** English headword currently on screen, or empty when speaking it would reveal a hidden answer. */
   function headwordOnScreen() {
-    try {
-      const gate = $("prompt-box");
-      if (gate && gate.classList.contains("is-colloc-gate")) {
-        return String(gate.getAttribute("data-colloc-gate") || "").trim();
-      }
-      if (!currentCard || !currentCard.word) return "";
-      const main = $("prompt-main");
-      const prompt = main ? String(main.textContent || "").trim() : "";
-      if (prompt === currentCard.word) return currentCard.word;
-      if (awaiting) return currentCard.word;
-    } catch (_) {}
-    return "";
+    const play = $("screen-play");
+    const row = $("card-speak");
+    if (!play || !play.classList.contains("active") || !row || row.hidden) return "";
+    const control = row.querySelector(".word-replay");
+    return control ? control.getAttribute("data-say") || "" : "";
+  }
+
+  function showCardSpeechStatus(state) {
+    const status = $("card-speech-status");
+    if (!status) return;
+    const word = headwordOnScreen();
+    let note = "";
+    if (word && state) {
+      if (state.blockedText === word) note = "点「再听一次」播放发音。";
+      else if (state.status === "error" || state.status === "unavailable") note = state.message;
+    }
+    status.textContent = note;
+    status.hidden = !note;
   }
 
   function fillCardContent() {
@@ -1901,6 +1922,7 @@
     if (!on) {
       row.hidden = true;
       row.innerHTML = "";
+      showCardSpeechStatus(null);
     }
   }
 
@@ -1954,6 +1976,10 @@
    */
   function renderCardSpeech(revealed) {
     renderOralOutput(revealed);
+    const collocation = currentCard && Number.isInteger(currentCard.levelIdx) &&
+      titleAlwaysUnlocked(setTitle(currentCard.levelIdx + 1));
+    renderCoreVerbIpa(collocation && (revealed || sessionDirection === "meaning" || sessionDirection === "polysemy")
+      ? currentCard : null);
     const row = $("card-speak");
     if (!row) return;
     const api = window.QuizMarioCloze;
@@ -1963,8 +1989,8 @@
     }
     const plan = api.cardSpeechPlan(currentCard, sessionDirection, { revealed: !!revealed });
     const parts = [];
-    if (plan.showWord && currentCard.word) {
-      parts.push('<button type="button" class="speak-btn" data-say="' + escapeHtml(currentCard.word) + '" data-say-kind="word">🔊 读单词</button>');
+    if (plan.autoSpeakWord && currentCard.word) {
+      parts.push(replaySpeakButton(currentCard.word));
     }
     if (plan.exampleSay) {
       parts.push('<button type="button" class="speak-btn" data-say="' + escapeHtml(plan.exampleSay) + '" data-say-kind="example">🔊 读例句</button>');
@@ -1980,6 +2006,7 @@
     }
     row.hidden = false;
     row.innerHTML = parts.join("");
+    showCardSpeechStatus(wordSpeech && wordSpeech.getState());
   }
 
   function relatedApi() {
@@ -2730,14 +2757,13 @@
     const speakRow = $("card-speak");
     if (speakRow && phrase.lemma) {
       speakRow.hidden = false;
-      speakRow.innerHTML =
-        '<button type="button" class="speak-btn" data-say="' + escapeHtml(phrase.lemma) + '" data-say-kind="word">🔊 读单词</button>' +
-        slowSpeakButton(phrase.lemma, "word");
+      speakRow.innerHTML = replaySpeakButton(phrase.lemma) + slowSpeakButton(phrase.lemma, "word");
     } else {
       setCardSpeakVisible(false);
     }
     try { speakTeaching(phrase.lemma, { example: false, preserveVo: true }); } catch (_) {}
     renderPromptIpa(phrase.card && phrase.card.ipa);
+    renderCoreVerbIpa(phrase.card);
     const hintEl = $("prompt-hint");
     if (hintEl) {
       const host = gate.hostWord || "";
@@ -4016,6 +4042,11 @@
   }
 
   // ---- pronunciation (browser speechSynthesis teaching voice, en-GB default) ----
+  function replaySpeakButton(text) {
+    return '<button type="button" class="speak-btn word-replay" data-say="' + escapeHtml(text) +
+      '" data-say-kind="word">🔊 再听一次</button>';
+  }
+
   function slowSpeakButton(text, kind) {
     if (!text) return "";
     return '<button type="button" class="speak-btn" data-say="' + escapeHtml(text) +
@@ -4135,7 +4166,7 @@
     const exampleOk = card.example_en && !isPlaceholderExample(card.example_en);
     const exampleSay = exampleOk ? exampleSpeechText(card) : "";
     return '<div class="speak-row">' +
-      '<button type="button" class="speak-btn" data-say="' + escapeHtml(card.word) + '" data-say-kind="word">🔊 读单词</button>' +
+      replaySpeakButton(card.word) +
       (exampleSay ? '<button type="button" class="speak-btn" data-say="' + escapeHtml(exampleSay) + '" data-say-kind="example">🔊 读例句</button>' : "") +
       slowSpeakButton(card.word, "word") +
       (exampleOk ? '<div class="fb-ex">例：' + escapeHtml(card.example_en) +
