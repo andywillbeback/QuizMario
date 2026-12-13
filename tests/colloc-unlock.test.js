@@ -103,7 +103,7 @@ function openedIdxs(titles, unlockedLevel) {
 }
 
 {
-  assert.deepStrictEqual(openedIdxs(zk.titles, 1), [0, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68]);
+  assert.deepStrictEqual(openedIdxs(zk.titles, 1), [0, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]);
   assert.deepStrictEqual(openedIdxs(gk.titles, 1).slice(0, 2), [0, 86]);
   assert.strictEqual(openedIdxs(gk.titles, 1).length, 12);
   const mid = openedIdxs(zk.titles, 10);

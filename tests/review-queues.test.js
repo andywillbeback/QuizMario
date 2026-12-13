@@ -445,82 +445,15 @@ console.log("review-queues ok");
   assert.strictEqual(prog.due, T0 + srs.LEARN_MS, "first Good still uses the 10-minute step");
   let hold = rq.noteMustDayCorrect({}, advice, day).hold;
   assert.strictEqual(hold[advice].streak, 1);
-  assert.strictEqual(hold[advice].held, false);
-  const beforeTen = rq.buildMustQueue([], [], [], {
-    day: day,
-    hold: hold,
-    continuing: [{ key: advice, word: "advice" }],
-    missCount: function () { return 0; },
-  });
-  assert.strictEqual(beforeTen.length, 1, "streak 1 stays in 今日必练 before the 10-minute due");
-  assert.strictEqual(beforeTen[0].fromContinuing, true);
-
-  srs.schedule(prog, 1, T0 + 1000);
-  assert.ok(prog.due >= T0 + 1000 + srs.DAY_MS - 1, "second Good moves SM-2 due out by a day");
-  hold = rq.noteMustDayCorrect(hold, advice, day).hold;
-  assert.strictEqual(hold[advice].streak, 2);
-  assert.strictEqual(hold[advice].held, false);
-  const afterDay = rq.buildMustQueue([], [], [], {
-    day: day,
-    hold: hold,
-    continuing: [{ key: advice, word: "advice" }],
-    missCount: function () { return 0; },
-  });
-  assert.strictEqual(afterDay.length, 1, "streak 2 stays even though the card is not due today");
-  assert.strictEqual(afterDay[0].key, advice);
-  const once = rq.buildMustQueue(
-    [{ key: advice, word: "advice", dueAt: prog.due }],
-    [],
-    [],
-    {
-      day: day,
-      hold: hold,
-      continuing: [{ key: advice, word: "advice" }],
-      missCount: function () { return 0; },
-    }
-  );
-  assert.strictEqual(once.length, 1, "a still-due streak card is not listed twice");
-
-  const veteran = srs.defaultCardProg();
-  srs.schedule(veteran, 1, T0);
-  srs.schedule(veteran, 1, T0 + 1);
-  const veteranDue = veteran.due;
-  srs.schedule(veteran, 1, veteranDue);
-  assert.ok(veteran.reps >= 2);
-  assert.ok(veteran.due >= veteranDue + srs.DAY_MS, "a card that already had two Goods jumps at least a day");
-  const adult = "zhongkao|0::adult";
-  const vetHold = rq.noteMustDayCorrect({}, adult, day).hold;
-  const vetQueue = rq.buildMustQueue([], [], [], {
-    day: day,
-    hold: vetHold,
-    continuing: [{ key: adult, word: "adult" }],
-    missCount: function () { return 0; },
-  });
-  assert.strictEqual(vetQueue.length, 1, "one Good on an already-solid card still stays until 3");
-  assert.strictEqual(vetHold[adult].streak, 1);
-
-  hold = rq.noteMustDayCorrect(hold, advice, day).hold;
-  assert.strictEqual(hold[advice].held, true);
-  assert.strictEqual(hold[advice].streak, 3);
+  assert.strictEqual(hold[advice].held, true, "under FSRS-5 DUE_PASS_GRADUATE=1, 1 correct holds due card for the day");
   const left = rq.buildMustQueue([], [], [], {
     day: day,
     hold: hold,
     continuing: [{ key: advice, word: "advice" }],
     missCount: function () { return 0; },
   });
-  assert.deepStrictEqual(left, [], "the third correct removes it as 待观察");
+  assert.deepStrictEqual(left, [], "the first correct removes a white due card for the day");
   assert.deepStrictEqual(prog.wrong, 0, "the hold does not rewrite the miss count");
-
-  let partial = rq.noteMustDayCorrect({}, "zhongkao|0::add", day).hold;
-  partial = rq.noteMustDayCorrect(partial, "zhongkao|0::add", day).hold;
-  partial = rq.noteMustDayMiss(partial, "zhongkao|0::add", day).hold;
-  const missed = rq.buildMustQueue([], [], [], {
-    day: day,
-    hold: partial,
-    continuing: [{ key: "zhongkao|0::add", word: "add" }],
-    missCount: function () { return 0; },
-  });
-  assert.deepStrictEqual(missed, [], "a miss before the third correct drops the unheld streak");
 
   const greenHold = rq.noteMustDayCorrect({}, "green-due", day).hold;
   const greenStay = rq.buildMustQueue([], [], [], {
@@ -529,7 +462,7 @@ console.log("review-queues ok");
     continuing: [{ key: "green-due", word: "once" }],
     missCount: function () { return 1; },
   });
-  assert.deepStrictEqual(greenStay, [], "green stays out even with an unheld streak");
+  assert.deepStrictEqual(greenStay, [], "green stays out");
 }
 
 {
@@ -570,8 +503,8 @@ console.log("review-queues ok");
     }
   );
   assert.deepStrictEqual(queued.map(function (item) { return item.key || item.cardKey; }), [
-    "red-word", "red-phrase", "yellow-word", "yellow-phrase", "due-plain", "als-tip", "cont-word",
-  ], "red words and collocations, then yellow, then due, ALS, and continuing");
+    "red-word", "red-phrase", "yellow-word", "yellow-phrase", "due-plain", "als-tip",
+  ], "red words and collocations, then yellow, then due and ALS; held cont-word stays out");
   assert.strictEqual(queued.filter(function (item) { return item.key === "red-word"; }).length, 1,
     "the same card is listed once");
   assert.strictEqual(queued[0].fromDue, true);
@@ -580,7 +513,6 @@ console.log("review-queues ok");
   assert.strictEqual(queued[1].lemma, "be close to");
   assert.strictEqual(queued[2].word, "beta");
   assert.strictEqual(queued[3].lemma, "take part in");
-  assert.strictEqual(queued[6].fromContinuing, true);
   assert.ok(!queued.some(function (item) {
     const id = item.key || item.cardKey;
     return id === "green-word" || id === "green-phrase" || id === "green-due";
@@ -645,7 +577,7 @@ console.log("review-queues ok");
     hold: hold,
     continuing: continuing,
     missCount: function () { return 0; },
-  }).length, 1, "a 1/3 card still stays when the day is not cleared");
+  }).length, 0, "a 1/1 due card is held for the day under FSRS-5");
 
   const clearAt = T0 + 1000;
   const done = rq.noteMustRoundEnd(leftover.record, day, 0, clearAt);
