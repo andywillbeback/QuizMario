@@ -633,17 +633,33 @@ const compactSam = voice("Samantha (Compact)", "en-GB");
   assert.strictEqual(rig.ctrl.speak("apple", { example: false }), true);
   rig.synth.spoken[0].onerror({ error: "not-allowed" });
   assert.strictEqual(rig.synth.spoken.length, 1, "a blocked autoplay does not throw or keep speaking");
+  assert.strictEqual(rig.ctrl.getState().blockedText, "apple");
   assert.strictEqual(rig.ctrl.nudge("pear"), false, "a different word on screen does not replay the blocked headword");
   assert.strictEqual(rig.ctrl.nudge("apple"), true, "the next touch retries only that headword");
   rig.clock.flush(0);
   assert.strictEqual(rig.synth.spoken[rig.synth.spoken.length - 1].text, "apple");
   assert.strictEqual(rig.synth.spoken[rig.synth.spoken.length - 1].rate, speech.WORD_RATE);
+  rig.synth.spoken[rig.synth.spoken.length - 1].onerror({ error: "not-allowed" });
+  assert.strictEqual(rig.ctrl.getState().blockedText, "apple", "a failed tap leaves the visible word eligible for retry");
+  assert.strictEqual(rig.ctrl.nudge("apple"), true);
   const example = mount([daniel]);
   assert.strictEqual(example.ctrl.speak("She ate an apple.", { example: true }), true);
   example.synth.spoken[0].onerror({ error: "not-allowed" });
   assert.strictEqual(example.ctrl.nudge("She ate an apple."), false, "an example line is never retried as autoplay");
   example.ctrl.destroy();
   rig.ctrl.destroy();
+}
+
+{
+  assert.strictEqual(speech.coreVerbIpa({word:"look after",pos:"v.",ipa:"/lʊk ˈɑːftə/"}), "look /lʊk/");
+  assert.strictEqual(speech.coreVerbIpa({word:"be good at",pos:"adj.",ipa:"/biː ɡʊd æt/"}), "be /biː/");
+  assert.strictEqual(speech.coreVerbIpa({word:"would like to",pos:"v.",ipa:"/wʊd laɪk tuː/"}), "like /laɪk/");
+  assert.strictEqual(speech.coreVerbIpa({word:"close down",pos:"v.",ipa:"/kləʊs daʊn/"}), "close /kləʊz/");
+  assert.strictEqual(speech.coreVerbIpa({word:"more than",pos:"v.",ipa:"/mɔː ðən/"}), "");
+  assert.strictEqual(speech.coreVerbIpa({word:"strongly oppose",pos:"phr."}), "oppose /əˈpəʊz/");
+  assert.strictEqual(speech.coreVerbIpa({word:"draft legislation",pos:"phr."}), "");
+  assert.strictEqual(speech.coreVerbIpa({word:"stop/keep/prevent from",pos:"v.",ipa:"/stɒp frɒm/ / /kiːp frɒm/ / /prɪˈvent frɒm/"}),
+    "stop /stɒp/ · keep /kiːp/ · prevent /prɪˈvent/");
 }
 
 console.log("pronunciation ok");

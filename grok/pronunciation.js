@@ -26,6 +26,81 @@
   var QUALITY = /\b(premium|enhanced|natural|neural)\b/i;
   var COMPACT = /\b(compact|novelty)\b/i;
   var RETRYABLE = /^(network|voice-unavailable|language-unavailable|synthesis-unavailable|synthesis-failed|audio-busy)$/;
+  // A few authored groups include non-verbal expressions tagged as v.
+  var NON_VERBAL = /^(ahead of|along with|apart from|close to|day and night|far from|just now|less than|more than|once again|one after another|so far)$/;
+  var VERB_IPA = { attribute: "əˈtrɪbjuːt", close: "kləʊz", object: "əbˈdʒekt", use: "juːz" };
+
+  // IELTS phrase cards have a generic phr. tag and no whole-phrase IPA.
+  // These are the verb-led entries in the authored bank, with UK headword IPA.
+  var IELTS_CORE_VERBS = Object.create(null);
+  [
+    ["account", "əˈkaʊnt", "account for"],
+    ["add", "æd", "add variety to"],
+    ["bet", "bet", "i bet"],
+    ["bring", "brɪŋ", "bring disgrace on"],
+    ["compete", "kəmˈpiːt", "compete for"],
+    ["curve", "kɜːv", "curve around"],
+    ["delay", "dɪˈleɪ", "delay the onset"],
+    ["develop", "dɪˈveləp", "develop fluency", "develop a liking for"],
+    ["drive", "draɪv", "drive a wedge between"],
+    ["dry", "draɪ", "dry naturally"],
+    ["educate", "ˈedʒukeɪt", "educate people about"],
+    ["expand", "ɪkˈspænd", "expand outwards"],
+    ["explain", "ɪkˈspleɪn", "clearly explain"],
+    ["feel", "fiːl", "feel nervous"],
+    ["generate", "ˈdʒenəreɪt", "generate excitement"],
+    ["herald", "ˈherəld", "herald the arrival of"],
+    ["hinge", "hɪndʒ", "hinge on"],
+    ["imply", "ɪmˈplaɪ", "not necessarily imply"],
+    ["improve", "ɪmˈpruːv", "improve your posture"],
+    ["knock", "nɒk", "knock down"],
+    ["learn", "lɜːn", "learn from mistakes", "learn to hairdress"],
+    ["look", "lʊk", "look closely", "look sheepish"],
+    ["narrow", "ˈnærəʊ", "narrow the gap"],
+    ["oppose", "əˈpəʊz", "strongly oppose"],
+    ["pale", "peɪl", "pale in comparison"],
+    ["partner", "ˈpɑːtnə", "partner with"],
+    ["plan", "plæn", "plan ahead"],
+    ["prohibit", "prəˈhɪbɪt", "prohibit torture"],
+    ["protect", "prəˈtekt", "protect the environment"],
+    ["protest", "prəˈtest", "protest against"],
+    ["raise", "reɪz", "raise funds"],
+    ["ration", "ˈræʃən", "ration water"],
+    ["reduce", "rɪˈdjuːs", "reduce waste", "reduce the likelihood", "reduce the backlog"],
+    ["remain", "rɪˈmeɪn", "remain unaware", "remain uncertain", "remain sceptical", "remain ambivalent"],
+    ["restock", "ˌriːˈstɒk", "restock the fridge"],
+    ["result", "rɪˈzʌlt", "result in"],
+    ["seek", "siːk", "seek employment"],
+    ["span", "spæn", "span several decades"],
+    ["spread", "spred", "spread rapidly"],
+    ["stir", "stɜː", "stir the mixture"],
+    ["subscribe", "səbˈskraɪb", "subscribe to the view that"],
+    ["swarm", "swɔːm", "swarm into"],
+    ["switch", "swɪtʃ", "switch to"],
+  ].forEach(function (row) {
+    row.slice(2).forEach(function (phrase) { IELTS_CORE_VERBS[phrase] = row[0] + " /" + row[1] + "/"; });
+  });
+
+  function coreVerbIpa(card) {
+    var phrase = String(card && card.word || "").trim().toLowerCase();
+    if (!phrase.includes(" ") || NON_VERBAL.test(phrase)) return "";
+    if (card.pos === "phr.") return IELTS_CORE_VERBS[phrase] || "";
+    if (!/^(v\.|phrasal|verb_phrase|modal_phrase)$/.test(card.pos || "") &&
+        !/^(be |had better(?: |$)|used to$)/.test(phrase)) return "";
+
+    // IPA in the word bank is token-aligned, including alternate phrase forms.
+    // Select each alternate verb explicitly when the slash is in the first word.
+    var words = phrase.split(/\s+/);
+    var position = phrase === "would like to" ? 1 : 0;
+    var verbs = words[position].split("/");
+    var variants = String(card.ipa || "").split(/\s+\/\s+/);
+    if (variants.length < verbs.length) return "";
+    return verbs.map(function (verb, i) {
+      var symbols = variants[i].trim().replace(/^\/|\/$/g, "").split(/\s+/);
+      var phonetic = VERB_IPA[verb] || symbols[position];
+      return phonetic ? verb + " /" + phonetic + "/" : "";
+    }).filter(Boolean).join(" · ");
+  }
 
   function language(value) {
     return String(value || "").replace(/_/g, "-").toLowerCase();
@@ -154,6 +229,7 @@
         supported: supported,
         status: status,
         message: message,
+        blockedText: blocked ? blocked.text : "",
         accent: accent,
         voiceId: requestedId,
         selectedVoice: describeVoice(playingVoice || selected),
@@ -341,9 +417,9 @@
         if (code === "not-allowed") {
           // A headword asked for by the card, not by a tap, can retry on the
           // next touch. Example lines stay manual and are never stashed.
-          if (!req.gesture && !req.example) {
+          if (!req.example) {
             blocked = { text: req.text, slow: !!req.slow };
-            finish(req, "");
+            finish(req, req.gesture ? "浏览器尚未播放，点「再听一次」重试。" : "");
             return;
           }
           finish(req, "浏览器需要点按播放，请再点一次发音按钮。");
@@ -588,6 +664,7 @@
 
   return {
     create: create,
+    coreVerbIpa: coreVerbIpa,
     selectVoice: selectVoice,
     describeVoice: describeVoice,
     voiceId: voiceId,

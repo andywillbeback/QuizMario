@@ -531,6 +531,8 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
     margin: 0 0 4px; line-height: 1.35; letter-spacing: .01em;
   }
   #prompt-ipa[hidden] { display: none !important; }
+  #prompt-core-ipa { color: var(--cyan); font-size: .85rem; line-height: 1.4; overflow-wrap: anywhere; }
+  #card-speech-status { color: var(--gold); font-size: .8rem; line-height: 1.4; margin: 2px 0; }
   #prompt-hint { font-size: .9rem; opacity: .65; min-height: 1.2em; }
   #prompt-hint .mastery-star-anim {
     display: inline-block;
@@ -1454,6 +1456,7 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
         <small id="question-bookmark-status" role="status"></small>
         <div id="prompt-main">—</div>
         <div id="prompt-ipa" hidden></div>
+        <div id="prompt-core-ipa" hidden></div>
         <div id="sort-bar" class="sort-bar" role="group" aria-label="语音">
   <button type="button" class="sort-btn" id="btn-voice-toggle">🔊 连杀语音 On</button>
   <button type="button" class="sort-btn" id="btn-accent" aria-label="当前英式英语发音，点按改为美式" title="英式英语">英音</button>
@@ -1461,6 +1464,7 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
         <div id="prompt-hint"></div>
         <div id="card-related" hidden></div>
         <div id="card-speak" class="speak-row" hidden></div>
+        <p id="card-speech-status" role="status" hidden></p>
       </div>
       <div id="answer-area">
         <div id="type-row" hidden>
@@ -1618,12 +1622,12 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
   <script src="feedback.js" defer></script>
   <script src="share-card.js" defer></script>
   <script src="kill-streak.js" defer></script>
-  <script src="pronunciation.js?v=20261125-misscolor1" defer></script>
+  <script src="pronunciation.js?v=20261213-touchvoice" defer></script>
   <script src="related-links.js" defer></script>
   <script src="universe-progress.js?v=20261105" defer></script>
   <script src="study-metrics.js?v=20261109-ielts1" defer></script>
   <script src="own-study.js?v=20261113-set1" defer></script>
-  <script src="game.js?v=20261203-als-complete" defer></script>
+  <script src="game.js?v=20261213-touchvoice" defer></script>
   <script src="question-notebook.js?v=20261127-stay3" defer></script>
   <script src="word-notebook.js?v=20261127-stay3" defer></script>
   <script src="profile-name.js?v=20261109-ielts1" defer></script>

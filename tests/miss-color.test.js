@@ -54,7 +54,7 @@ assert.ok(!auto.includes("example: true"));
 
 const gate = game.slice(game.indexOf("function renderCollocGate"), game.indexOf("function scoreDistractor"));
 assert.ok(gate.includes("speakTeaching(phrase.lemma, { example: false, preserveVo: true })"), "a shown collocation headword autoplays");
-assert.ok(gate.includes('data-say-kind="word"'));
+assert.ok(gate.includes('replaySpeakButton(phrase.lemma)'), "the gate replays the whole visible phrase");
 assert.ok(!gate.includes("读例句"), "the collocation card does not autoplay or offer example speech");
 assert.ok(!gate.includes("example: true"));
 assert.ok(gate.includes("peekProg"), "coloring a phrase does not create a card");
@@ -63,8 +63,8 @@ const enter = game.slice(game.indexOf("const doEnter"), game.indexOf("if (firstC
 assert.ok(enter.includes("maybeSpeakPrompt()"));
 assert.ok(enter.indexOf("stopTeachingSpeech()") < enter.indexOf("maybeSpeakPrompt()"));
 assert.ok(game.includes("navigator.userActivation"), "a click can speak the next headword before the animation timer");
-assert.ok(game.includes("wordSpeech.nudge(headwordOnScreen())"), "a blocked headword retries on the next touch");
-assert.ok(speech.includes("if (!req.gesture && !req.example)"), "only a non-example autoplay is eligible to retry");
+assert.ok(game.includes("wordSpeech.nudge(word)"), "a blocked headword retries on the next completed touch");
+assert.ok(speech.includes("if (!req.example)"), "an example never becomes a pending automatic replay");
 assert.ok(game.includes("if (!voiceOn || !text) return"), "连杀语音 stays behind its own switch");
 assert.ok(game.includes("announceKillStreak"));
 
