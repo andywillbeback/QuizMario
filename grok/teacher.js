@@ -256,15 +256,42 @@
     };
   }
 
+  function sumCounts(list) {
+    var total = 0;
+    for (var i = 0; i < (list || []).length; i++) total += Number(list[i]) || 0;
+    return total;
+  }
+
+  function pctLabel(value, total, unit) {
+    var n = Number(value) || 0;
+    var suffix = unit || "次";
+    if (!total) return n + " " + suffix;
+    var pct = Math.round((n / total) * 1000) / 10;
+    return n + " " + suffix + " (" + pct + "%)";
+  }
+
   function renderCharts(data) {
     if (!data) return;
+    var masteryTotal = sumCounts(data.mastery.counts);
     mountChart("chart-mastery", {
       type: "bar",
       data: {
         labels: data.mastery.labels,
         datasets: [{ label: "词条", data: data.mastery.counts, backgroundColor: "#8eb7ff", borderRadius: 6 }],
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales() },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return pctLabel(ctx.raw, masteryTotal, "张"); },
+            },
+          },
+        },
+        scales: baseScales(),
+      },
     }, data.mastery.labels.map(function (label, i) { return label + "星 " + data.mastery.counts[i]; }).join("\n"));
 
     mountChart("chart-activity", {
@@ -285,15 +312,28 @@
     }, data.activity.labels.map(function (label, i) { return label + " " + data.activity.counts[i]; }).join("\n"));
 
     var modeColors = data.modes.labels.map(function (_, i) { return PALETTE[i % PALETTE.length]; });
+    var modeTotal = sumCounts(data.modes.counts);
     if (data.modes.labels.length) {
       mountChart("chart-modes", {
         type: "doughnut",
         data: { labels: data.modes.labels, datasets: [{ data: data.modes.counts, backgroundColor: modeColors, borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { color: axisColor(), boxWidth: 12 } } } },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: {
+            legend: { position: "bottom", labels: { color: axisColor(), boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) { return ctx.label + "：" + pctLabel(ctx.raw, modeTotal, "次"); },
+              },
+            },
+          },
+        },
       }, data.modes.labels.map(function (label, i) { return label + " " + data.modes.counts[i]; }).join("\n"));
     } else {
       destroyChart("chart-modes");
-      showFallback("chart-modes", "还没有学习事件");
+      showFallback("chart-modes", "还没有答题事件");
     }
 
     if (data.weak.length) {
@@ -301,16 +341,33 @@
         type: "bar",
         data: {
           labels: data.weak.map(function (row) { return row.word; }),
-          datasets: [{ label: "错次", data: data.weak.map(function (row) { return row.score; }), backgroundColor: "#7ddec8", borderRadius: 6 }],
+          datasets: [{ label: "信号", data: data.weak.map(function (row) { return row.score; }), backgroundColor: "#7ddec8", borderRadius: 6 }],
         },
         options: {
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  var idx = items && items[0] ? items[0].dataIndex : -1;
+                  var row = data.weak[idx];
+                  if (!row) return "";
+                  return row.word + (row.gloss ? "（" + row.gloss + "）" : "");
+                },
+                label: function (ctx) {
+                  var row = data.weak[ctx.dataIndex];
+                  if (!row) return String(ctx.raw);
+                  return "涉及 " + row.students + " 人 · 累计信号 " + row.score;
+                },
+              },
+            },
+          },
           scales: baseScales(),
         },
-      }, data.weak.map(function (row) { return row.word + " " + row.score; }).join("\n"));
+      }, data.weak.map(function (row) { return row.word + "（" + row.students + "人 · 信号" + row.score + "）"; }).join("\n"));
     } else {
       destroyChart("chart-weak");
       showFallback("chart-weak", "还没有薄弱词");
@@ -335,6 +392,7 @@
     }, (duration.labels || []).map(function (label, i) { return label + " " + duration.counts[i] + "分钟"; }).join("\n"));
 
     var forget = data.forget || { labels: [], counts: [] };
+    var forgetTotal = sumCounts(forget.counts);
     mountChart("chart-forget", {
       type: "bar",
       data: {
@@ -346,7 +404,19 @@
           borderRadius: 6,
         }],
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales() },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return pctLabel(ctx.raw, forgetTotal, "张"); },
+            },
+          },
+        },
+        scales: baseScales(),
+      },
     }, (forget.labels || []).map(function (label, i) { return label + " " + forget.counts[i]; }).join("\n"));
   }
 
@@ -476,8 +546,26 @@
             callbacks: {
               label: function (ctx) {
                 var axis = axes[ctx.dataIndex];
-                if (!axis || axis.score == null) return "样本不足";
-                return axis.score + "分";
+                if (!axis) return "样本不足";
+                var n = Number(axis.n) || 0;
+                if (axis.score == null) {
+                  return "样本不足（当前 " + n + "/" + api.MIN_SAMPLE + " 次）";
+                }
+                var basisNames = {
+                  events: "答题事件",
+                  practice: "累计练习",
+                  typed: "手动拼写",
+                  cards: "词条卡",
+                  "learned+retention": "已学会+跨天复习",
+                  "learned+review-events": "已学会+复习事件",
+                  "learned+solid": "已学会+已巩固",
+                  learned: "已学会占比",
+                  retention: "跨天复习",
+                  "review-events": "复习事件",
+                  solid: "已巩固占比",
+                };
+                var basis = basisNames[axis.basis] || axis.basis || "累计记录";
+                return axis.score + "分（" + basis + " · 样本 " + n + "）";
               },
             },
           },
@@ -611,13 +699,26 @@
     }
     renderRadar(st, specs.radar);
     if (!specs.mastery.empty) {
+      var studentMasteryTotal = sumCounts(specs.mastery.data);
       mountChart(specs.mastery.id, {
         type: "bar",
         data: {
           labels: specs.mastery.labels,
           datasets: [{ label: "词条", data: specs.mastery.data, backgroundColor: "#7ddec8", borderRadius: 6 }],
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales() },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) { return pctLabel(ctx.raw, studentMasteryTotal, "张"); },
+              },
+            },
+          },
+          scales: baseScales(),
+        },
       }, specs.mastery.labels.map(function (label, i) { return label + "星 " + specs.mastery.data[i]; }).join("\n"));
     } else {
       destroyChart(specs.mastery.id);
@@ -670,6 +771,7 @@
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales() },
     }, specs.duration.labels.map(function (label, i) { return label + " " + specs.duration.data[i] + "分钟"; }).join("\n"));
+    var studentForgetTotal = sumCounts(specs.forget.data);
     mountChart(specs.forget.id, {
       type: "bar",
       data: {
@@ -681,7 +783,22 @@
           borderRadius: 6,
         }],
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales() },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return pctLabel(ctx.raw, studentForgetTotal, "张"); },
+              afterBody: function () {
+                return specs.forget.lapsed > 0 ? "曾遗忘重学词卡：" + specs.forget.lapsed + " 张" : "";
+              },
+            },
+          },
+        },
+        scales: baseScales(),
+      },
     }, specs.forget.labels.map(function (label, i) { return label + " " + specs.forget.data[i]; }).join("\n"));
     var modesHint = $("detail-modes-hint");
     if (modesHint) {
@@ -691,6 +808,7 @@
     }
     var modeColors = specs.modes.labels.map(function (_, i) { return PALETTE[i % PALETTE.length]; });
     var modeNote = specs.modes.empty ? "暂无答题，不编造占比" : "";
+    var studentModeTotal = sumCounts(specs.modes.data);
     mountChart(specs.modes.id, {
       type: "doughnut",
       data: {
@@ -704,6 +822,11 @@
         plugins: {
           legend: { display: !specs.modes.empty, position: "bottom", labels: { color: axisColor(), boxWidth: 12 } },
           personalEmpty: modeNote,
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return ctx.label + "：" + pctLabel(ctx.raw, studentModeTotal, "次"); },
+            },
+          },
         },
       },
       plugins: [personalEmptyPlugin],
@@ -714,6 +837,7 @@
     if (accuracyHint && specs.accuracy.empty) {
       accuracyHint.textContent = "近 7 日没有一天达到 " + api.MIN_SAMPLE + " 次答题。坐标还在，缺口不是 0 分。";
     }
+    var accuracyNs = specs.accuracy.ns || [];
     mountChart(specs.accuracy.id, {
       type: "line",
       data: {
@@ -738,15 +862,29 @@
           tooltip: {
             callbacks: {
               label: function (ctx) {
-                if (ctx.raw == null) return "样本不足";
-                return ctx.raw + "分";
+                var n = Number(accuracyNs[ctx.dataIndex]) || 0;
+                if (ctx.raw == null) {
+                  return n > 0
+                    ? "样本不足（当天仅 " + n + " 次，需至少 " + api.MIN_SAMPLE + " 次）"
+                    : "样本不足";
+                }
+                return ctx.raw + "%（当天样本 " + n + " 次）";
               },
             },
           },
         },
         scales: {
           x: { ticks: { color: axisColor() }, grid: { color: "rgba(190,214,255,.12)" } },
-          y: { min: 0, max: 100, ticks: { color: axisColor(), stepSize: 25 }, grid: { color: "rgba(190,214,255,.12)" } },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: axisColor(),
+              stepSize: 25,
+              callback: function (v) { return v + "%"; },
+            },
+            grid: { color: "rgba(190,214,255,.12)" },
+          },
         },
       },
       plugins: [personalEmptyPlugin],

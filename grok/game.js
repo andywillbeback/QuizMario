@@ -75,6 +75,7 @@
   let currentLevel = 1;
   let queue = [];
   let currentCard = null;
+  let cardShownAt = 0;
   let currentNotebookQuestion = null, lemmaNotebookQuestion = null;
   let killBannerTimer = null;
   let awaiting = false;
@@ -567,6 +568,54 @@
     const result = SRS.schedule(prog, quality, nowMs, opts);
     prog.lastAttemptAt = nowMs || Date.now();
     return result;
+  }
+
+  function snapshotFsrsBefore(prog, nowMs) {
+    if (!prog) return { source: "new", fsrs_state: "new", elapsed_days: 0, scheduled_days: 0, stability_before: null, difficulty_before: null };
+    const wasNew = isNewCard(prog);
+    let source = "new";
+    if (!wasNew) {
+      if (prog.state === "review") source = "review";
+      else if ((prog.lapses || 0) > 0) source = "relearning";
+      else source = "learning";
+    }
+    const elapsedDays = prog.scheduledAt > 0 ? Math.max(0, ((nowMs || Date.now()) - prog.scheduledAt) / DAY_MS) : 0;
+    const scheduledDays = Math.max(0, Number(prog.interval) || 0);
+    return {
+      source: source,
+      fsrs_state: prog.state || "new",
+      elapsed_days: elapsedDays,
+      scheduled_days: scheduledDays,
+      stability_before: (typeof prog.stability === "number" && isFinite(prog.stability) && prog.stability > 0) ? prog.stability : null,
+      difficulty_before: (typeof prog.difficulty === "number" && isFinite(prog.difficulty) && prog.difficulty > 0) ? prog.difficulty : null,
+    };
+  }
+
+  function emitFSRSRevlog(card, before, progAfter, rating, opts, nowMs) {
+    if (!SRS || typeof SRS.recordRevlog !== "function" || !card || !progAfter) return;
+    const owner = window.QuizMarioAccountStore && typeof window.QuizMarioAccountStore.owner === "function"
+      ? window.QuizMarioAccountStore.owner() : "";
+    const durationMs = cardShownAt > 0 ? Math.max(0, Math.min(300000, (nowMs || Date.now()) - cardShownAt)) : null;
+    try {
+      SRS.recordRevlog({
+        user_id: owner || null,
+        sense_id: card.key || null,
+        word: card.word || null,
+        track: currentTrack || null,
+        source: before ? before.source : "new",
+        rating: rating,
+        is_first_attempt: !(opts && opts.firstTry === false),
+        elapsed_days: before ? before.elapsed_days : 0,
+        scheduled_days: before ? before.scheduled_days : 0,
+        duration_ms: durationMs,
+        fsrs_state: before ? before.fsrs_state : "new",
+        stability_before: before ? before.stability_before : null,
+        difficulty_before: before ? before.difficulty_before : null,
+        stability_after: (typeof progAfter.stability === "number" && isFinite(progAfter.stability)) ? progAfter.stability : null,
+        difficulty_after: (typeof progAfter.difficulty === "number" && isFinite(progAfter.difficulty)) ? progAfter.difficulty : null,
+        nowMs: nowMs || Date.now(),
+      });
+    } catch (_) {}
   }
 
   function formatDue(p) {
@@ -1701,6 +1750,7 @@
       // Skip that stop when this card's headword is already the queued read.
       if (!spokeThisCard) stopTeachingSpeech();
       currentCard = card;
+      cardShownAt = Date.now();
       awaiting = false;
       fillCardContent();
       if (!spokeThisCard) maybeSpeakPrompt();
@@ -2394,7 +2444,9 @@
       bindRate("btn-rate-easy", 2);
     } else {
       if (countsClearance) {
+        const beforeSnap = snapshotFsrsBefore(prog, nowMs);
         schedule(prog, 0, nowMs, opts);
+        emitFSRSRevlog(currentCard, beforeSnap, prog, 1, opts, nowMs);
       }
       if (sessionKind === "must" && currentCard && !cardInWrongBook(currentCard) && (kind === "wrong" || kind === "unknown")) {
         save.mustDayHold = RQ.noteMustDayMiss(save.mustDayHold, currentCard.key, todayKey()).hold;
@@ -2517,7 +2569,10 @@
     const opts = pendingAttempt || attemptOpts(currentCard, { outcome: "correct", correct: true });
     pendingAttempt = null;
     const nowMs = opts.now || Date.now();
+    const rating = quality === 2 ? 4 : 3;
+    const beforeSnap = snapshotFsrsBefore(prog, nowMs);
     schedule(prog, quality === 2 ? 2 : 1, nowMs, opts);
+    emitFSRSRevlog(currentCard, beforeSnap, prog, rating, opts, nowMs);
     if (sessionKind === "must" && currentCard.fromAls && opts.firstTry && !opts.hintSeen) {
       prog.alsReviewThrough = Math.max(prog.alsReviewThrough || 0, currentCard.alsReviewAt);
     }

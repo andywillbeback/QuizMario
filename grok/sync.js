@@ -219,6 +219,7 @@
           ready=true;
           var cachedEvents=window.QuizMarioLearnerEvents;
           if(cachedEvents&&cachedEvents.bindUser)cachedEvents.bindUser(user).catch(function(){});
+          if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.bindUser(user).catch(function(){});
           if(user)revealApp();
           if(window.__QM.onSessionReady)window.__QM.onSessionReady();
         }
@@ -238,6 +239,7 @@
       ready=true;networkBootPending=false;retry=0;lastAck=row&&row.updated_at||'';
       var events=window.QuizMarioLearnerEvents;
       if(events&&events.bindUser)events.bindUser(user).catch(function(){});
+      if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.bindUser(user).catch(function(){});
       if (user) revealApp();stampIdentity(row&&row.save);
       if(window.__QM.onSessionReady)window.__QM.onSessionReady();
       renderStatus();if(journal)schedule(0);
@@ -247,7 +249,7 @@
       if(user&&!owned(user.id,token))return;
       if(user){
         networkBootPending=true;retry=Math.min(retry+1,5);var cached=hadOwnedCache && STORE.get(SAVE_KEY,user.id);
-        if(cached){ready=true;if(window.QuizMarioLearnerEvents)window.QuizMarioLearnerEvents.bindUser(user).catch(function(){});if (user) revealApp();}
+        if(cached){ready=true;if(window.QuizMarioLearnerEvents)window.QuizMarioLearnerEvents.bindUser(user).catch(function(){});if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.bindUser(user).catch(function(){});if (user) revealApp();}
         if(!ready)startupStatus('progress','本账号进度暂时无法读取，连接恢复后会自动重试，也可以刷新页面。',true);
         schedule(Math.min(30000,1000*Math.pow(2,retry)));renderStatus();
       }else if(e&&(e.code==='QM_AUTH_SESSION'||e.code==='QM_AUTH_CHANGED'))sendToLogin();
@@ -259,15 +261,17 @@
     if(timer)clearTimeout(timer);if(heartbeat)clearInterval(heartbeat);
     hideApp();
     if(window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.unbindUser)window.QuizMarioLearnerEvents.unbindUser();
+    if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.unbindUser();
     location.replace('index.html');
   }
   async function logout(opts){
     opts=opts||{};
     if(opts.wipe&&!window.confirm('退出并清除本账号的本机缓存？云端进度和待补传记录会保留。'))return;
     var owner=user&&user.id;
-    try{await Promise.race([Promise.all([flushNow(),window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.flush()]),new Promise(function(r){setTimeout(r,2000);})]);}catch(_){}
+    try{await Promise.race([Promise.all([flushNow(),window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.flush(),window.QuizMarioSRS&&window.QuizMarioSRS.revlog&&window.QuizMarioSRS.revlog.flush()]),new Promise(function(r){setTimeout(r,2000);})]);}catch(_){}
     stopped=true;epoch++;ready=false;if(timer)clearTimeout(timer);if(heartbeat)clearInterval(heartbeat);
     if(window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.unbindUser)window.QuizMarioLearnerEvents.unbindUser();
+    if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.unbindUser();
     if(opts.wipe&&owner)STORE.remove(SAVE_KEY,owner);
     try{await client().auth.signOut();}catch(_){}
     user=null;window.__QM_EXPECT_SESSION=false;hideApp();location.replace('login.html');
@@ -283,7 +287,7 @@
   }});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushNow();else{if(journal && Date.now()-Number(journal.touched||0)>=45000){suspend();return;}if(user)flushNow();}});
   window.addEventListener('pagehide',function(){if(journal){journal.released=true;persistJournal(journal);}flushNow();});
-  window.addEventListener('online',function(){retry=0;flushNow();if(window.QuizMarioLearnerEvents)window.QuizMarioLearnerEvents.flush();});
+  window.addEventListener('online',function(){retry=0;flushNow();if(window.QuizMarioLearnerEvents)window.QuizMarioLearnerEvents.flush();if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.flush();});
   window.addEventListener('offline',renderStatus);
   window.addEventListener('quizmario:sync-state',renderStatus);
   window.addEventListener('storage',function(ev){if(ev.key==='quizmario-auth'&&user){var s;try{s=JSON.parse(ev.newValue||'null');}catch(_){}if(!s||!s.user||s.user.id!==user.id)suspend();}});
@@ -292,7 +296,7 @@
     var auth=CLIENT.client().auth;
     if(auth.onAuthStateChange)auth.onAuthStateChange(function(event,session){
       observedAuthOwner=session&&session.user?session.user.id:'';
-      if(user&&(!session||!session.user||session.user.id!==user.id)){stopped=true;epoch++;ready=false;hideApp();if(window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.unbindUser)window.QuizMarioLearnerEvents.unbindUser();setTimeout(function(){location.replace(session&&session.user?'index.html':'login.html');},0);}
+      if(user&&(!session||!session.user||session.user.id!==user.id)){stopped=true;epoch++;ready=false;hideApp();if(window.QuizMarioLearnerEvents&&window.QuizMarioLearnerEvents.unbindUser)window.QuizMarioLearnerEvents.unbindUser();if(window.QuizMarioSRS&&window.QuizMarioSRS.revlog)window.QuizMarioSRS.revlog.unbindUser();setTimeout(function(){location.replace(session&&session.user?'index.html':'login.html');},0);}
     });
   }
   heartbeat=setInterval(function(){if(journal&&!stopped)persistJournal(journal);if(user&&!stopped){if(journal||retry||!ready)flushNow();else recover(user.id,epoch).catch(function(){retry=1;renderStatus();});}},10000);

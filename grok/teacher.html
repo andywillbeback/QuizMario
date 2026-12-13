@@ -215,7 +215,7 @@
       </article>
       <article class="panel">
         <h3>题型 / 模式占比</h3>
-        <p class="hint">有 task_direction 时按题型，否则按 event_type。</p>
+        <p class="hint">只统计答题事件（看英选义、拼写、完形、看义产出、搭配、一词多义等）；到期信号与错词本标记不计入。</p>
         <div class="chart-box"><canvas id="chart-modes" aria-label="题型与模式占比"></canvas></div>
         <p class="fallback" id="chart-modes-fallback" hidden></p>
       </article>
@@ -227,7 +227,7 @@
       </article>
       <article class="panel">
         <h3>薄弱词 Top10</h3>
-        <p class="hint">按学生分别记录的历史错误与错词本信号；存档和事件不重复相加。</p>
+        <p class="hint">优先按涉及学生人数排序，再按累计信号强弱；存档和事件不重复相加。</p>
         <div class="chart-box tall"><canvas id="chart-weak" aria-label="薄弱词 Top10"></canvas></div>
         <p class="fallback" id="chart-weak-fallback" hidden></p>
       </article>
@@ -283,7 +283,7 @@
         </article>
         <article class="panel" data-personal-chart="accuracy">
           <h3>近7日正确率</h3>
-          <p class="hint" id="detail-accuracy-hint">按天计算。当天答题少于 5 次就留空，不画成 0。优先用存档 daily，不够才用当天答题事件，两套数字不相加。</p>
+          <p class="hint" id="detail-accuracy-hint">按天计算。当天答题少于 5 次就留空，不画成 0。优先用存档 daily，不够才用当天答题事件，两套数字不相加。纵轴为正确率（%），悬停可看当天样本量。</p>
           <div class="chart-box"><canvas id="chart-student-accuracy" aria-label="个人近7日正确率"></canvas></div>
           <p class="fallback" id="chart-student-accuracy-fallback" hidden></p>
         </article>
@@ -308,7 +308,7 @@
         </article>
         <article class="panel" data-personal-chart="forget">
           <h3>遗忘节点</h3>
-          <p class="hint" id="detail-forget-hint">今日到期、逾期、学习中、已巩固。一张卡只进一栏，不进入认词 / 搭配 / 产出 / 巩固雷达。</p>
+          <p class="hint" id="detail-forget-hint">今日到期、逾期、学习中、已巩固。一张卡只进一栏，不进入认词 / 搭配 / 产出 / 巩固雷达；悬停可看占比及曾遗忘重学词卡数。</p>
           <div class="chart-box"><canvas id="chart-student-forget" aria-label="个人遗忘节点"></canvas></div>
           <p class="fallback" id="chart-student-forget-fallback" hidden></p>
         </article>

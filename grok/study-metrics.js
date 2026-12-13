@@ -535,6 +535,7 @@
       });
     }
     out.sort(function (a, b) {
+      if (!studentId && b.students !== a.students) return b.students - a.students;
       if (b.score !== a.score) return b.score - a.score;
       if (b.students !== a.students) return b.students - a.students;
       return a.word < b.word ? -1 : a.word > b.word ? 1 : 0;
@@ -1414,6 +1415,9 @@
         labels: axes.map(function (axis) { return axis.label; }),
         data: axes.map(function (axis) { return axis.score == null ? null : axis.score; }),
         thin: axes.map(function (axis) { return axis.score == null; }),
+        n: axes.map(function (axis) { return num(axis.n); }),
+        good: axes.map(function (axis) { return num(axis.good); }),
+        basis: axes.map(function (axis) { return axis.basis || ""; }),
       },
       activity: {
         id: "chart-student",
@@ -1991,8 +1995,10 @@
           gloss: payload.gloss_zh || "",
         });
       }
-      var mode = modeLabel(one);
-      modeCounts[mode] = (modeCounts[mode] || 0) + 1;
+      if (answerOutcome(one)) {
+        var mode = modeLabel(one);
+        modeCounts[mode] = (modeCounts[mode] || 0) + 1;
+      }
       if (timeline.length < 12) {
         timeline.push({
           at: formatWhen(one.created_at),
