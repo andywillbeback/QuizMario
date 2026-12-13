@@ -60,7 +60,7 @@ function collocLevels(titles) {
   return levels;
 }
 
-assert.deepStrictEqual(collocLevels(zk.titles), [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]);
+assert.deepStrictEqual(collocLevels(zk.titles), [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
 assert.deepStrictEqual(collocLevels(gk.titles), [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97]);
 
 for (const track of tracks) {

@@ -1553,7 +1553,7 @@
       "<span class=\"pill fsrs\">记忆引擎：FSRS-5 动态遗忘曲线（达标自动启用个人参数）</span>" +
       "</div>" +
       "<p class=\"muted\">报告生成：" + escHtml(generated || "") + "</p>" +
-      "<h2>阶段简评</h2><p class=\"summary\">" +
+      "<h2>简短评价</h2><p class=\"summary\">" +
       escHtml(st.summary || "") + "</p><div class=\"charts\"><section class=\"chart\"><h2>学情雷达</h2><p class=\"muted\">认词、搭配、产出、巩固四个维度（单维少于 " +
       MIN_SAMPLE + " 次显示为样本不足，不记 0 分）。</p>" + svgRadar(axes) +
       "</section><section class=\"chart\"><h2>近7日练习</h2><p class=\"muted\">" + escHtml(lineNote) + "</p>" +
@@ -1575,7 +1575,7 @@
       "</section><section class=\"chart\"><h2>题型占比</h2><p class=\"muted\">各类练习答题的次数占比。</p>" +
       svgDonut(modes.labels, modes.counts) +
       "</section></div>" +
-      "<p class=\"muted\">" + escHtml(reportDataNotes(st)) + "</p></details>" +
+      "<p class=\"muted\">账号：" + escHtml(st.email || "—") + " · " + escHtml(reportDataNotes(st)) + "</p></details>" +
       "<p class=\"muted\">由聚光单词 · FSRS-5 动态记忆系统生成，仅供家长了解近期学习情况。</p></body></html>";
   }
 

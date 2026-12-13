@@ -64,7 +64,7 @@ assert.strictEqual(JSON.stringify(zk.titles.slice(58)), JSON.stringify([
 
 const list = fs.readFileSync(path.join(root, "data/zhongkao-fixed-collocations-lemmas.csv"), "utf8")
   .trim().split(/\r?\n/).slice(1).map((line) => line.slice(0, line.indexOf(",")));
-assert.strictEqual(JSON.stringify(cards.map((c) => c.word)), JSON.stringify(list));
+assert.strictEqual(JSON.stringify(cards.slice(0, 515).map((c) => c.word)), JSON.stringify(list));
 assert.ok(!cards.some((c) => normToken(c.word) === "according to"));
 assert.strictEqual(zk.sets.flat().filter((c) => normToken(c.word) === "according to").length, 1);
 

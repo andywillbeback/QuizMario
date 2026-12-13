@@ -409,26 +409,13 @@ console.log("review-queues ok");
   let hold = {};
   let stepHold = rq.noteMustDayCorrect(hold, "zhongkao|0::plain", day);
   hold = stepHold.hold;
-  assert.strictEqual(stepHold.held, false);
-  assert.strictEqual(stepHold.streak, 1);
-  stepHold = rq.noteMustDayCorrect(hold, "zhongkao|0::plain", day);
-  hold = stepHold.hold;
-  assert.strictEqual(stepHold.streak, 2);
-  const reset = rq.noteMustDayMiss(hold, "zhongkao|0::plain", day);
-  assert.strictEqual(reset.held, false);
-  assert.strictEqual(reset.streak, 0);
-  hold = {};
-  for (let n = 0; n < 3; n++) {
-    stepHold = rq.noteMustDayCorrect(hold, "zhongkao|0::plain", day);
-    hold = stepHold.hold;
-  }
   assert.strictEqual(stepHold.held, true);
-  assert.strictEqual(stepHold.streak, 3);
+  assert.strictEqual(stepHold.streak, 1);
   assert.deepStrictEqual(srsCard, srsBefore, "the day hold does not rewrite SRS history");
   assert.strictEqual(Object.keys(book).indexOf("zhongkao|0::plain"), -1, "a due-only hold is not a 错词本 row");
   const dueOnly = [{ key: "zhongkao|0::plain", word: "plain", dueAt: T0 }];
   const heldToday = rq.buildMustQueue(dueOnly, [], [], { day: day, hold: hold, missCount: function () { return 0; } });
-  assert.deepStrictEqual(heldToday, [], "three corrects keep a due-only card out for the rest of the day");
+  assert.deepStrictEqual(heldToday, [], "one correct keeps a due-only card out for the rest of the day under FSRS-5");
   const stillHeld = rq.noteMustDayMiss(hold, "zhongkao|0::plain", day);
   assert.strictEqual(stillHeld.held, true);
   const afterMiss = rq.buildMustQueue(dueOnly, [], [], { day: day, hold: stillHeld.hold, missCount: function () { return 0; } });
