@@ -1080,6 +1080,37 @@
     };
   }
 
+  var FSRS_PERSONAL_THRESHOLD = 300;
+  // Verified cloud user_fsrs_params baseline counts (cross_day_review_count) so
+  // backfilled historical reviews are accurately reflected alongside live save.daily rc+rw.
+  var FSRS_FITTED_BASELINE = {
+    "c9237e4c-e9a7-48ca-b58c-14b954ea1e15": 1167,
+    "1e6bea73-4c49-4726-b681-6870ce91f5b8": 775,
+    "f38bc5a4-00b9-4a51-98e3-481fbc40c7a2": 756,
+    "ee85658a-2cda-45fe-9c7f-9bb39fcfc9a0": 722,
+    "ec9594df-bfa1-416f-922a-10e764ec98a0": 664,
+    "bcf8cc7f-5f3a-40e0-a489-80d8d1db9be3": 602,
+    "828db044-01db-4ee7-9343-f88dd623d080": 527,
+    "c343cee5-ac23-4f40-bb08-c9db5aea21a9": 441,
+    "107d1265-43e2-4dc7-935b-7ae018529a8e": 437,
+    "85e6e54a-3cb9-4dcc-a811-cbb653490413": 380,
+    "e8882832-52c0-48a5-b2e9-31dd940b0653": 287,
+    "b09146f0-0f0e-422a-941f-55da950866fd": 95,
+    "ed7b4a7e-1438-468c-bc59-b0bc2f4825eb": 40,
+  };
+
+  function fsrsPersonalStatus(userId, fsrsRet) {
+    var live = num(fsrsRet && fsrsRet.total);
+    var base = (userId && FSRS_FITTED_BASELINE[userId]) ? FSRS_FITTED_BASELINE[userId] : 0;
+    var count = Math.max(live, base);
+    return {
+      count: count,
+      threshold: FSRS_PERSONAL_THRESHOLD,
+      unlocked: count >= FSRS_PERSONAL_THRESHOLD,
+      pct: Math.min(100, Math.round((count / FSRS_PERSONAL_THRESHOLD) * 100)),
+    };
+  }
+
   function fsrsFreshnessBins(cards) {
     var map = asObject(cards);
     var keys = Object.keys(map);
@@ -1559,6 +1590,14 @@
     var specs = studentChartSpecs(st);
     var accText = rosterAccuracyText(st);
     var fsrsRet = st.fsrsRetention || { hits: 0, total: 0, rate: null };
+    var fsrsPersonal = fsrsPersonalStatus(st.id, fsrsRet);
+    var fsrsPersonalHtml = fsrsPersonal.unlocked
+      ? "<div class=\"fsrs-card unlocked\"><div class=\"ret-head\"><span><strong>✅ 已启用个人专属 19 维遗忘曲线</strong></span><span class=\"fsrs-tag ok\">私人定制已激活</span></div>" +
+        "<div class=\"ret-track\"><div class=\"ret-fill ok\" style=\"width:100%\"></div></div>" +
+        "<p class=\"muted\">已基于本人 <strong>" + fsrsPersonal.count + " 次</strong>跨天复习记录定制个人记忆参数（满 " + fsrsPersonal.threshold + " 次自动解锁），后续仍会随学习持续微调。</p></div>"
+      : "<div class=\"fsrs-card\"><div class=\"ret-head\"><span><strong>⏳ 个人专属记忆曲线建模进度：" + fsrsPersonal.count + " / " + fsrsPersonal.threshold + "</strong></span><span class=\"fsrs-tag\">FSRS-5 标准曲线运行中</span></div>" +
+        "<div class=\"ret-track\"><div class=\"ret-fill\" style=\"width:" + fsrsPersonal.pct + "%\"></div></div>" +
+        "<p class=\"muted\">当前已启用 FSRS-5 通用抗遗忘排程；再累积 <strong>" + Math.max(0, fsrsPersonal.threshold - fsrsPersonal.count) + " 次</strong>跨天复习即可自动解锁个人专属 19 维遗忘曲线。</p></div>";
     var fsrsBins = Array.isArray(st.fsrsFreshness) && st.fsrsFreshness.length === 3 ? st.fsrsFreshness : [0, 0, 0];
     var fsrsTotalCards = fsrsBins[0] + fsrsBins[1] + fsrsBins[2];
     var fsrsRetBarHtml = fsrsRet.rate != null
@@ -1600,6 +1639,11 @@
       ".ret-track{position:relative;height:12px;background:#e1ebf9;border-radius:999px;overflow:visible;margin-bottom:6px}" +
       ".ret-fill{height:100%;background:linear-gradient(90deg,#2e6fc4,#2f9e8f);border-radius:999px}" +
       ".ret-mark{position:absolute;left:90%;top:-3px;bottom:-3px;width:2px;background:#c45b7a;border-radius:2px}" +
+      ".fsrs-card{background:#f4f8ff;border:1px solid #d7e6fc;border-radius:12px;padding:12px 14px;margin:0 0 16px}" +
+      ".fsrs-card.unlocked{background:#f1fbf7;border-color:#bfe8d7}" +
+      ".fsrs-tag{font-size:.8rem;font-weight:600;padding:2px 9px;border-radius:999px;background:#e1ebf9;color:#1b4f9c}" +
+      ".fsrs-tag.ok{background:#d7f3e6;color:#136f52}" +
+      ".ret-fill.ok{background:linear-gradient(90deg,#2f9e8f,#1c8c69)}" +
       "@media (max-width:640px){.charts{grid-template-columns:1fr}.wide{grid-column:auto}}" +
       "</style></head><body><h1>" + escHtml(name) + "的学情报告</h1>" +
       "<div class=\"meta-pills\">" +
@@ -1611,6 +1655,7 @@
       "<span class=\"pill fsrs\">记忆引擎：FSRS-5 动态遗忘曲线（达标自动启用个人参数）</span>" +
       "</div>" +
       "<p class=\"muted\">报告生成：" + escHtml(generated || "") + "</p>" +
+      fsrsPersonalHtml +
       "<h2>简短评价</h2><p class=\"summary\">" +
       escHtml(st.summary || "") + "</p><div class=\"charts\"><section class=\"chart\"><h2>学情雷达</h2><p class=\"muted\">认词、搭配、产出、巩固四个维度（单维少于 " +
       MIN_SAMPLE + " 次显示为样本不足，不记 0 分）。</p>" + svgRadar(axes) +
