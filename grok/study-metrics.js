@@ -1061,6 +1061,44 @@
     return { correct: correct, attempts: attempts };
   }
 
+  function fsrsRetentionSummary(save) {
+    var daily = asObject(save && save.daily);
+    var keys = Object.keys(daily);
+    var hits = 0;
+    var misses = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var b = asObject(daily[keys[i]]);
+      hits += num(b.rc);
+      misses += num(b.rw);
+    }
+    var total = hits + misses;
+    return {
+      hits: hits,
+      misses: misses,
+      total: total,
+      rate: total >= MIN_SAMPLE ? Math.round((hits / total) * 100) : null,
+    };
+  }
+
+  function fsrsFreshnessBins(cards) {
+    var map = asObject(cards);
+    var keys = Object.keys(map);
+    var shortTerm = 0;
+    var midTerm = 0;
+    var longTerm = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var c = map[keys[i]];
+      if (!c || typeof c !== "object") continue;
+      var touched = (num(c.correct) + num(c.wrong) + num(c.unknown)) > 0 || (c.state && c.state !== "new");
+      if (!touched) continue;
+      var days = num(c.stability) > 0 ? num(c.stability) : num(c.interval);
+      if (days >= 30) longTerm += 1;
+      else if (days >= 7) midTerm += 1;
+      else shortTerm += 1;
+    }
+    return [shortTerm, midTerm, longTerm];
+  }
+
   /**
    * Roster cell for lifetimeAccuracy.
    * No attempts, or no lifetime totals yet, is —.
@@ -1520,6 +1558,20 @@
     var accuracy = st.accuracy || { labels: [], scores: [] };
     var specs = studentChartSpecs(st);
     var accText = rosterAccuracyText(st);
+    var fsrsRet = st.fsrsRetention || { hits: 0, total: 0, rate: null };
+    var fsrsBins = Array.isArray(st.fsrsFreshness) && st.fsrsFreshness.length === 3 ? st.fsrsFreshness : [0, 0, 0];
+    var fsrsTotalCards = fsrsBins[0] + fsrsBins[1] + fsrsBins[2];
+    var fsrsRetBarHtml = fsrsRet.rate != null
+      ? "<div class=\"ret-box\"><div class=\"ret-head\"><span>跨天复测实测记住率：<strong>" + fsrsRet.rate + "%</strong>（共 " + fsrsRet.total + " 次跨天复测）</span><span class=\"ret-target\">FSRS-5 目标线：90%</span></div>" +
+        "<div class=\"ret-track\"><div class=\"ret-fill\" style=\"width:" + Math.min(100, Math.max(0, fsrsRet.rate)) + "%\"></div><div class=\"ret-mark\" title=\"FSRS-5 目标 90%\"></div></div>" +
+        "<p class=\"muted\">" + (fsrsRet.rate >= 85 ? "复习时机精准卡在快忘未忘的临界点：既没有反复白刷熟词，也没等到忘光才补救。" : "系统已自动捕捉到偏易遗忘的词条，将缩短这些词的复习间隔以稳住 90% 留存目标。") + "</p></div>"
+      : "<div class=\"ret-box\"><div class=\"ret-head\"><span>跨天复测记住率：<strong>积累中</strong>（当前 " + fsrsRet.total + " 次，满 " + MIN_SAMPLE + " 次显示实测值）</span><span class=\"ret-target\">FSRS-5 目标线：90%</span></div>" +
+        "<p class=\"muted\">随着跨天复习累积，系统会持续校准复习间隔，瞄准 90% 记忆留存率。</p></div>";
+    var fsrsFreshNote = fsrsBins[2] > 0
+      ? "已有 " + fsrsBins[2] + " 个词记忆保鲜期拉长至 30 天以上，系统自动减少熟词重复刷词，把时间省给薄弱词。"
+      : (fsrsBins[1] > 0
+        ? "已有 " + fsrsBins[1] + " 个词进入 7–30 天中期牢记区，继续按排程复习即可拉长至 30 天以上。"
+        : (fsrsTotalCards > 0 ? "当前处于初期建档期，按 FSRS-5 节奏跨天巩固后，熟词保鲜期会自动拉长。" : "开始练习后，系统将自动统计每张词卡的记忆保鲜期。"));
     var lineNote = st.lineSource === "daily"
       ? "近 7 天每天实际完成的答题次数。"
       : "近 7 天暂无每日答题汇总，改以练习记录次数展示。";
@@ -1542,6 +1594,12 @@
       "details.more-details{margin:18px 0;padding:12px 14px;border:1px solid #e4e8f0;border-radius:12px;background:#fafbfd}" +
       "details.more-details summary{cursor:pointer;font-weight:600;color:#2c3a4f;font-size:.94rem}" +
       "details.more-details .charts{margin-top:14px}" +
+      ".ret-box{background:#f4f8ff;border:1px solid #d7e6fc;border-radius:12px;padding:12px 14px;margin:0 0 14px}" +
+      ".ret-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:.9rem;margin-bottom:8px}" +
+      ".ret-target{color:#1b4f9c;font-weight:600}" +
+      ".ret-track{position:relative;height:12px;background:#e1ebf9;border-radius:999px;overflow:visible;margin-bottom:6px}" +
+      ".ret-fill{height:100%;background:linear-gradient(90deg,#2e6fc4,#2f9e8f);border-radius:999px}" +
+      ".ret-mark{position:absolute;left:90%;top:-3px;bottom:-3px;width:2px;background:#c45b7a;border-radius:2px}" +
       "@media (max-width:640px){.charts{grid-template-columns:1fr}.wide{grid-column:auto}}" +
       "</style></head><body><h1>" + escHtml(name) + "的学情报告</h1>" +
       "<div class=\"meta-pills\">" +
@@ -1560,6 +1618,9 @@
       svgLine(st.lineLabels, st.line, null) +
       "</section><section class=\"chart\"><h2>近7日学习分钟</h2><p class=\"muted\">真实有效专注时长：切屏或超过 3 分钟无操作均不计入（单位：分钟）。</p>" +
       svgLine(specs.duration.labels, specs.duration.data, null, "近7日学习分钟", "duration") +
+      "</section><section class=\"chart\"><h2>熟词记忆保鲜期（FSRS-5）</h2><p class=\"muted\">" + escHtml(fsrsFreshNote) + "</p>" +
+      svgBars(["短期(<7天)", "中期(7-30天)", "长期(30天+)"], fsrsBins, "熟词记忆保鲜期", "fsrs-freshness", ["#c9842e", "#2e6fc4", "#2f9e8f"]) +
+      "</section><section class=\"chart wide\"><h2>FSRS-5 跨天记住率</h2>" + fsrsRetBarHtml +
       "</section><section class=\"chart wide\"><h2>近7日正确率</h2><p class=\"muted\">" + escHtml(accuracyNote) + "</p>" +
       svgAccuracy(accuracy.labels, accuracy.scores) +
       "</section></div>" + inventoryListsHtml(st.inventory || {
@@ -2097,6 +2158,8 @@
       learned: learned,
       mastery: mastery,
       accuracyLifetime: lifetimeAccuracy(save),
+      fsrsRetention: fsrsRetentionSummary(save),
+      fsrsFreshness: fsrsFreshnessBins(cards),
       streak: num(save.streak),
       bestStreak: num(save.bestStreak),
       points: num(save.points),
