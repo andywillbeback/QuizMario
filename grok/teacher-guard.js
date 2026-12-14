@@ -149,7 +149,8 @@
       "#" + MODAL_ID + " .qm-tg-btn-primary{background:#c2410c;color:#fff;padding:11px 16px;font-size:15px;}" +
       "#" + MODAL_ID + " .qm-tg-btn-primary:hover{background:#9a3412;}" +
       "#" + MODAL_ID + " .qm-tg-btn-secondary{background:#e2e8f0;color:#334155;padding:10px 16px;font-size:14px;}" +
-      "#" + MODAL_ID + " .qm-tg-btn-secondary:hover{background:#cbd5e1;}";
+      "#" + MODAL_ID + " .qm-tg-btn-secondary:hover{background:#cbd5e1;}" +
+      "html.has-teacher-guard #qm-class-lb{top:72px!important;}";
     document.head.appendChild(style);
   }
 
@@ -161,6 +162,7 @@
   }
 
   function removeBanner() {
+    if (root.document && document.documentElement) document.documentElement.classList.remove("has-teacher-guard");
     var el = root.document && document.getElementById(BANNER_ID);
     if (el) el.remove();
   }
@@ -173,6 +175,7 @@
   function renderBanner(identity) {
     if (!root.document || !document.body) return;
     ensureStyles();
+    if (document.documentElement) document.documentElement.classList.add("has-teacher-guard");
     var ack = isAcknowledged(identity.id);
     var banner = document.getElementById(BANNER_ID);
     if (!banner) {
