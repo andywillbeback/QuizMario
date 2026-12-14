@@ -124,7 +124,14 @@
         "justify-content:space-between;gap:10px;font-size:14px;line-height:1.4;" +
         "box-shadow:0 4px 14px rgba(154,52,18,.32);font-family:system-ui,-apple-system,sans-serif;" +
       "}" +
-      "#" + BANNER_ID + ".is-ack{background:#475569;box-shadow:0 2px 8px rgba(15,23,42,.2);}" +
+      "#" + BANNER_ID + ".is-ack{" +
+        "position:fixed;top:auto;bottom:12px;left:12px;width:auto;max-width:calc(100vw - 24px);" +
+        "padding:6px 12px;border-radius:999px;font-size:12px;gap:8px;" +
+        "background:rgba(15,23,42,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);" +
+        "border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 12px rgba(0,0,0,.25);" +
+      "}" +
+      "#" + BANNER_ID + ".is-ack .qm-tg-text{flex:0 1 auto;font-weight:500;opacity:.9;}" +
+      "#" + BANNER_ID + ".is-ack button{padding:3px 9px;font-size:11px;border-radius:999px;}" +
       "#" + BANNER_ID + " .qm-tg-text{font-weight:600;flex:1 1 280px;}" +
       "#" + BANNER_ID + " .qm-tg-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}" +
       "#" + BANNER_ID + " button,#" + MODAL_ID + " button{" +
@@ -175,8 +182,11 @@
   function renderBanner(identity) {
     if (!root.document || !document.body) return;
     ensureStyles();
-    if (document.documentElement) document.documentElement.classList.add("has-teacher-guard");
     var ack = isAcknowledged(identity.id);
+    if (document.documentElement) {
+      if (ack) document.documentElement.classList.remove("has-teacher-guard");
+      else document.documentElement.classList.add("has-teacher-guard");
+    }
     var banner = document.getElementById(BANNER_ID);
     if (!banner) {
       banner = document.createElement("div");
@@ -187,17 +197,18 @@
     banner.className = ack ? "is-ack" : "";
     var label = formatLabel(identity);
     var text = ack
-      ? "教师演示模式（" + label + "）— 本标签页已开启免提醒，学生使用前请点右侧退出换号"
+      ? "教师演示中"
       : "⚠️ 当前登录的是教师号（" + label + "）— 学生上课请先退出换本人账号，避免刷词记录混入教师号";
     banner.innerHTML =
       '<span class="qm-tg-text"></span>' +
       '<div class="qm-tg-actions">' +
-        '<button type="button" class="qm-tg-btn-switch" data-tg-action="logout">一键退出，换学生号</button>' +
+        '<button type="button" class="qm-tg-btn-switch" data-tg-action="logout"></button>' +
         '<button type="button" class="qm-tg-btn-ack" data-tg-action="toggle-ack"></button>' +
       "</div>";
     banner.querySelector(".qm-tg-text").textContent = text;
+    banner.querySelector('[data-tg-action="logout"]').textContent = ack ? "换学生号" : "一键退出，换学生号";
     var ackBtn = banner.querySelector('[data-tg-action="toggle-ack"]');
-    ackBtn.textContent = ack ? "恢复防误刷拦截" : "我是老师（本次演示免提醒）";
+    ackBtn.textContent = ack ? "恢复拦截" : "我是老师（本次演示免提醒）";
     banner.querySelector('[data-tg-action="logout"]').addEventListener("click", doLogout);
     ackBtn.addEventListener("click", function () {
       setAcknowledged(identity.id, !ack);
