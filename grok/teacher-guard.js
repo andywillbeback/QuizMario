@@ -16,12 +16,14 @@
   "use strict";
 
   var ACK_KEY_PREFIX = "qm_teacher_guard_ack_v1:";
+  var ACK_TTL_MS = 12 * 60 * 60 * 1000;
   var BANNER_ID = "qm-teacher-guard-banner";
   var MODAL_ID = "qm-teacher-guard-modal";
   var STYLE_ID = "qm-teacher-guard-style";
   var observer = null;
   var pollTimer = null;
   var activeTeacher = null;
+  var memoryAck = {};
 
   function normList(arr) {
     if (!Array.isArray(arr)) return [];
@@ -58,22 +60,49 @@
   }
 
   function isAcknowledged(uid) {
+    var key = ackKey(uid);
+    if (memoryAck[key] || memoryAck[ackKey("teacher")]) return true;
     try {
-      return root.sessionStorage && root.sessionStorage.getItem(ackKey(uid)) === "1";
-    } catch (_) {
-      return false;
-    }
+      if (root.sessionStorage && root.sessionStorage.getItem(key) === "1") return true;
+    } catch (_) {}
+    try {
+      if (root.localStorage) {
+        var raw = root.localStorage.getItem(key);
+        if (raw) {
+          var until = Number(raw);
+          if (isFinite(until) && until > Date.now()) return true;
+          root.localStorage.removeItem(key);
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
   function setAcknowledged(uid, value) {
+    var key = ackKey(uid);
+    if (value) {
+      memoryAck[key] = true;
+      memoryAck[ackKey("teacher")] = true;
+    } else {
+      delete memoryAck[key];
+      delete memoryAck[ackKey("teacher")];
+    }
     try {
-      if (!root.sessionStorage) return;
-      if (value) root.sessionStorage.setItem(ackKey(uid), "1");
-      else root.sessionStorage.removeItem(ackKey(uid));
+      if (root.sessionStorage) {
+        if (value) root.sessionStorage.setItem(key, "1");
+        else root.sessionStorage.removeItem(key);
+      }
+    } catch (_) {}
+    try {
+      if (root.localStorage) {
+        if (value) root.localStorage.setItem(key, String(Date.now() + ACK_TTL_MS));
+        else root.localStorage.removeItem(key);
+      }
     } catch (_) {}
   }
 
   function doLogout() {
+    if (activeTeacher) setAcknowledged(activeTeacher.id, false);
     var cloud = root.QuizMarioCloud;
     if (cloud && typeof cloud.logout === "function") {
       cloud.logout({ wipe: false });
