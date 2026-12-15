@@ -2,7 +2,7 @@
    short network freshness window; background refresh stays alive through its
    cache write. Bank files are cache-first for this version path. Authentication,
    learner records and application scripts are never intercepted. */
-var CACHE = "juguang-shell-20261214-noguard";
+var CACHE = "juguang-shell-20261215-gaokao-open";
 var BANK_CACHE = "juguang-banks-20261113-set1";
 var SHELL = [
   "./index.html",

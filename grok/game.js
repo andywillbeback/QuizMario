@@ -479,16 +479,25 @@
     return n;
   }
 
-  /** Titles containing 固定搭配 stay playable. Other sets still follow unlockedLevel. */
+  /** 固定搭配 titles stay playable ahead of the frontier on every track. */
   function titleAlwaysUnlocked(title) {
     return String(title || "").includes("固定搭配");
+  }
+
+  /**
+   * Every 高考 ordinary group and every 高考拓展 group is playable for every student.
+   * 固定搭配 titles also start with 高考; titleAlwaysUnlocked already covers those.
+   * 中考, 雅思, 四级 and 原版核心 titles do not start with 高考, so they stay sequential.
+   */
+  function titleGaokaoOpen(title) {
+    return String(title || "").startsWith("高考");
   }
 
   function setIsLocked(levelNum, unlockedLevel, title) {
     const n = Math.floor(Number(levelNum) || 0);
     const unlocked = Math.max(1, Math.floor(Number(unlockedLevel) || 1));
     if (n < 1) return true;
-    if (titleAlwaysUnlocked(title)) return false;
+    if (titleAlwaysUnlocked(title) || titleGaokaoOpen(title)) return false;
     return n > unlocked;
   }
 
@@ -503,7 +512,8 @@
   }
 
   function isAlwaysUnlockedSet(levelNum) {
-    return titleAlwaysUnlocked(setTitle(levelNum));
+    const title = setTitle(levelNum);
+    return titleAlwaysUnlocked(title) || titleGaokaoOpen(title);
   }
 
   function isSetLocked(levelNum) {
@@ -4375,7 +4385,7 @@
     return Math.min(LEVELS.length, Math.max(1, save.unlockedLevel || 1));
   }
 
-  /** Frontier groups plus every 固定搭配 set. Does not rewrite unlockedLevel. */
+  /** Frontier groups, every 固定搭配 set, and every 高考 / 高考拓展 set. Does not rewrite unlockedLevel. */
   function openedLevelIdxs() {
     const limit = openedGroupLimit();
     const idxs = [];
@@ -4539,7 +4549,7 @@
     const idxs = openedLevelIdxs();
     const groups = idxs.map((li) => ({ levelIdx: li, words: LEVELS[li] || [] }));
     // collectDue keeps levelIdx < unlockedLevel. Raise that ceiling to the last
-    // included index so a 固定搭配 set is due-eligible without writing trackUnlock.
+    // included index so an always-open set is due-eligible without writing trackUnlock.
     let openedThrough = Math.max(1, save.unlockedLevel || 1);
     for (let i = 0; i < idxs.length; i++) openedThrough = Math.max(openedThrough, idxs[i] + 1);
     const rows = RQ.collectDue({
