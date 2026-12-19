@@ -341,7 +341,7 @@
         type: "bar",
         data: {
           labels: data.weak.map(function (row) { return row.word; }),
-          datasets: [{ label: "信号", data: data.weak.map(function (row) { return row.score; }), backgroundColor: "#7ddec8", borderRadius: 6 }],
+          datasets: [{ label: "涉及人数", data: data.weak.map(function (row) { return row.students; }), backgroundColor: "#7ddec8", borderRadius: 6 }],
         },
         options: {
           indexAxis: "y",
@@ -370,7 +370,41 @@
       }, data.weak.map(function (row) { return row.word + "（" + row.students + "人 · 信号" + row.score + "）"; }).join("\n"));
     } else {
       destroyChart("chart-weak");
-      showFallback("chart-weak", "还没有薄弱词");
+      showFallback("chart-weak", "还没有当前薄弱词");
+    }
+
+    var fsrsFresh = Array.isArray(data.fsrsFreshness) && data.fsrsFreshness.length === 3 ? data.fsrsFreshness : [0, 0, 0];
+    var fsrsFreshTotal = sumCounts(fsrsFresh);
+    var fsrsFreshLabels = ["短期(<7天)", "中期(7-30天)", "长期(30天+)"];
+    if (fsrsFreshTotal > 0) {
+      mountChart("chart-fsrs-freshness", {
+        type: "bar",
+        data: {
+          labels: fsrsFreshLabels,
+          datasets: [{
+            label: "词卡数",
+            data: fsrsFresh,
+            backgroundColor: ["#c9842e", "#8eb7ff", "#7ddec8"],
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) { return pctLabel(ctx.raw, fsrsFreshTotal, "张"); },
+              },
+            },
+          },
+          scales: baseScales(),
+        },
+      }, fsrsFreshLabels.map(function (label, i) { return label + " " + fsrsFresh[i]; }).join("\n"));
+    } else {
+      destroyChart("chart-fsrs-freshness");
+      showFallback("chart-fsrs-freshness", data.detailReady === false ? "正在同步词卡保鲜度…" : "暂无已练词卡");
     }
 
     var duration = data.duration || { labels: [], counts: [] };
@@ -423,6 +457,16 @@
   function renderKpis(data) {
     $("kpi-students").textContent = String(data.kpis.students);
     $("kpi-active").textContent = String(data.kpis.active7);
+    var retEl = $("kpi-fsrs-retention");
+    if (retEl) {
+      var rate = data.kpis.fsrsRetentionRate;
+      retEl.textContent = rate == null ? "—" : rate + "%";
+    }
+    var longEl = $("kpi-fsrs-long");
+    if (longEl) {
+      var longN = data.kpis.fsrsLongCards;
+      longEl.textContent = longN == null ? "—" : String(longN);
+    }
     $("kpi-mastery").textContent = data.kpis.mastery == null ? "—" : String(data.kpis.mastery);
     $("kpi-weak").textContent = String(data.kpis.weak);
   }
@@ -470,6 +514,21 @@
     return n.toLocaleString("zh-CN");
   }
 
+  function alertBadgesHtml(st) {
+    var tags = [];
+    if (st && st.forget && st.forget.overdue > 30) {
+      tags.push('<span class="alert-pill is-danger">逾期&gt;30</span>');
+    }
+    var rate = st && st.fsrsRetention ? st.fsrsRetention.rate : null;
+    if (rate != null && rate < 75) {
+      tags.push('<span class="alert-pill is-warn">记住率' + esc(rate) + '%</span>');
+    }
+    if (st && !st.active7) {
+      tags.push('<span class="alert-pill is-idle">断签</span>');
+    }
+    return tags.length ? tags.join("") : '<span class="alert-pill is-ok">正常</span>';
+  }
+
   function studentRows(list) {
     return list.map(function (st) {
       return "<tr data-id=\"" + esc(st.id) + "\"" + (st.id === selectedId ? " class=\"is-on\"" : "") + ">" +
@@ -483,7 +542,8 @@
         "<td>" + api.reviewDueCount(st.forget) + "</td>" +
         "<td>" + st.weakCount + "</td>" +
         "<td>" + (st.active7 ? "活跃" : "—") + "</td>" +
-        "<td>" + esc(st.updatedAt || "—") + "</td></tr>";
+        "<td>" + esc(st.updatedAt || "—") + "</td>" +
+        "<td>" + alertBadgesHtml(st) + "</td></tr>";
     }).join("");
   }
 
@@ -492,12 +552,12 @@
     if (!body) return;
     var groups = visibleGroups(data);
     if (!groups.length) {
-      body.innerHTML = "<tr class=\"class-row\"><td colspan=\"11\">这个班级还没有学员。</td></tr>";
+      body.innerHTML = "<tr class=\"class-row\"><td colspan=\"12\">这个班级还没有学员。</td></tr>";
       return;
     }
     body.innerHTML = groups.map(function (group) {
       var note = group.key ? "" : " · 学生可在学习首页改班级名";
-      return "<tr class=\"class-row\"><td colspan=\"11\"><strong>" + esc(group.label) + "</strong> · " +
+      return "<tr class=\"class-row\"><td colspan=\"12\"><strong>" + esc(group.label) + "</strong> · " +
         group.students.length + " 人" + esc(note) +
         "<button type=\"button\" class=\"ghost\" data-export-class=\"" + esc(optionValueForClass(group.key)) + "\">下载该班学情</button></td></tr>" +
         studentRows(group.students);
@@ -619,6 +679,7 @@
     destroyChart("chart-student-accuracy");
     destroyChart("chart-student-duration");
     destroyChart("chart-student-forget");
+    destroyChart("chart-student-fsrs-freshness");
   }
 
   function renderDetail(st) {
@@ -659,21 +720,47 @@
     $("detail-title").textContent = (st.name ? st.name + " · " : "") + st.email;
     var summary = $("detail-summary");
     if (summary) summary.textContent = st.summary || "";
+    var fsrsRet = st.fsrsRetention || { hits: 0, total: 0, rate: null };
+    var pBanner = $("detail-fsrs-personal");
+    if (pBanner && api.fsrsPersonalStatus) {
+      var fp = api.fsrsPersonalStatus(st.id, fsrsRet);
+      pBanner.hidden = false;
+      pBanner.className = "fsrs-banner" + (fp.unlocked ? " unlocked" : "");
+      pBanner.innerHTML = fp.unlocked
+        ? '<div class="fsrs-banner-head"><strong>✅ 已启用个人专属 19 维遗忘曲线</strong><span class="fsrs-tag ok">私人定制已激活</span></div>' +
+          '<div class="fsrs-bar-track"><div class="fsrs-bar-fill ok" style="width:100%"></div></div>' +
+          '<p>已基于本人 <strong>' + fp.count + ' 次</strong>跨天复习定制个人参数（满 ' + fp.threshold + ' 次自动解锁），后续持续校准。</p>'
+        : '<div class="fsrs-banner-head"><strong>⏳ 个人专属记忆曲线建模进度：' + fp.count + ' / ' + fp.threshold + '</strong><span class="fsrs-tag">FSRS-5 通用曲线运行中</span></div>' +
+          '<div class="fsrs-bar-track"><div class="fsrs-bar-fill" style="width:' + fp.pct + '%"></div></div>' +
+          '<p>再累积 <strong>' + Math.max(0, fp.threshold - fp.count) + ' 次</strong>跨天复习即可自动解锁个人专属 19 维遗忘曲线。</p>';
+    }
+    var rBanner = $("detail-fsrs-retention");
+    if (rBanner) {
+      rBanner.hidden = false;
+      rBanner.className = "fsrs-banner" + (fsrsRet.rate != null && fsrsRet.rate >= 85 ? " unlocked" : "");
+      if (fsrsRet.rate != null) {
+        var fillCls = fsrsRet.rate >= 85 ? " ok" : (fsrsRet.rate < 75 ? " warn" : "");
+        rBanner.innerHTML =
+          '<div class="fsrs-banner-head"><span>跨天复测记住率：<strong>' + fsrsRet.rate + '%</strong>（共 ' + fsrsRet.total + ' 次）</span><span class="fsrs-tag">FSRS-5 目标线：90%</span></div>' +
+          '<div class="fsrs-bar-track"><div class="fsrs-bar-fill' + fillCls + '" style="width:' + Math.min(100, Math.max(0, fsrsRet.rate)) + '%"></div><div class="fsrs-target-mark" title="目标 90%"></div></div>' +
+          '<p>' + (fsrsRet.rate >= 85 ? '复习时机精准卡在快忘未忘区间，效率高。' : '系统已识别偏易遗忘词条，会自动缩短复习间隔以逼近 90% 留存目标。') + '</p>';
+      } else {
+        rBanner.innerHTML =
+          '<div class="fsrs-banner-head"><span>跨天复测记住率：<strong>积累中</strong>（' + fsrsRet.total + ' / ' + api.MIN_SAMPLE + ' 次）</span><span class="fsrs-tag">FSRS-5 目标线：90%</span></div>' +
+          '<p>满 ' + api.MIN_SAMPLE + ' 次跨天复习后自动显示实测记住率。</p>';
+      }
+    }
     var stats = $("detail-stats");
     if (stats) {
       stats.innerHTML = [
         statChip("词库", st.trackLabel || "—"),
-        statChip("统计范围", "全部词库累计"),
-        statChip("已接触", st.touched),
+        statChip("已练卡片", st.touched),
         statChip("总练习量", st.practiceTotal == null ? "—" : st.practiceTotal.toLocaleString("zh-CN") + " 次"),
         statChip("今日练习量", practiceTodayText(st) + " 次"),
+        statChip("累计正确率", api.rosterAccuracyText(st)),
         statChip("进度指数", st.mastery == null ? "—" : st.mastery),
         statChip("待复习数量", api.reviewDueCount(st.forget)),
-        statChip("近7日答题", st.answers7),
-        statChip("答题事件", st.answerEvents7),
-        statChip("错词本标记", st.wrongBookEvents7),
         statChip("近7日分钟", st.minutes7 == null ? "—" : st.minutes7),
-        statChip("逾期", st.forget ? st.forget.overdue : 0),
         statChip("薄弱词", st.weakCount),
       ].join("");
     }
@@ -697,6 +784,34 @@
           ? "折线是存档 daily 的答题次数（答对 + 答错 + 不会）。"
           : "这份存档近 7 日没有 daily 答题，折线改用该学员的练习事件。");
     }
+    var sfSpec = specs.fsrsFreshness || { id: "chart-student-fsrs-freshness", labels: ["短期(<7天)", "中期(7-30天)", "长期(30天+)"], data: [0, 0, 0] };
+    var sfTotal = sumCounts(sfSpec.data);
+    var sfHint = $("detail-fsrs-fresh-hint");
+    if (sfHint) {
+      sfHint.textContent = sfSpec.data[2] > 0
+        ? "已有 " + sfSpec.data[2] + " 个词记忆保鲜期拉长到 30 天以上，系统自动减少熟词重复刷词。"
+        : (sfSpec.data[1] > 0 ? "已有 " + sfSpec.data[1] + " 个词进入 7–30 天中期牢记区。" : "按 FSRS-5 跨天复习后，熟词保鲜期会自动拉长。");
+    }
+    mountChart(sfSpec.id, {
+      type: "bar",
+      data: {
+        labels: sfSpec.labels,
+        datasets: [{ label: "词卡数", data: sfSpec.data, backgroundColor: ["#c9842e", "#8eb7ff", "#7ddec8"], borderRadius: 6 }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return pctLabel(ctx.raw, sfTotal, "张"); },
+            },
+          },
+        },
+        scales: baseScales(),
+      },
+    }, sfSpec.labels.map(function (label, i) { return label + " " + sfSpec.data[i]; }).join("\n"));
     renderRadar(st, specs.radar);
     if (!specs.mastery.empty) {
       var studentMasteryTotal = sumCounts(specs.mastery.data);
@@ -935,11 +1050,33 @@
       for (var n = 0; n < owned.length; n++) detailById[owned[n].id] = owned[n];
     } else if (data && detailById) {
       var list = data.students || [];
+      var freshAgg = [0, 0, 0];
+      var hitsAgg = 0;
+      var missesAgg = 0;
       for (var j = 0; j < list.length; j++) {
         if (detailById[list[j].id]) {
           list[j].full = detailById[list[j].id];
           api.fillLifetimeAccuracy(list[j], list[j].full);
+          if (!list[j].fsrsRetention && list[j].full.fsrsRetention) list[j].fsrsRetention = list[j].full.fsrsRetention;
+          if (!list[j].fsrsFreshness && list[j].full.fsrsFreshness) list[j].fsrsFreshness = list[j].full.fsrsFreshness;
         }
+        var rf = list[j].fsrsFreshness || [0, 0, 0];
+        freshAgg[0] += Number(rf[0]) || 0;
+        freshAgg[1] += Number(rf[1]) || 0;
+        freshAgg[2] += Number(rf[2]) || 0;
+        var rr = list[j].fsrsRetention || {};
+        hitsAgg += Number(rr.hits) || 0;
+        missesAgg += Number(rr.misses) || 0;
+      }
+      if (sumCounts(freshAgg) > 0) {
+        data.fsrsFreshness = freshAgg;
+        if (data.kpis) data.kpis.fsrsLongCards = freshAgg[2];
+      }
+      var rtAgg = hitsAgg + missesAgg;
+      if (rtAgg >= api.MIN_SAMPLE) {
+        var rateAgg = Math.round((hitsAgg / rtAgg) * 100);
+        data.fsrsRetention = { hits: hitsAgg, misses: missesAgg, total: rtAgg, rate: rateAgg };
+        if (data.kpis) data.kpis.fsrsRetentionRate = rateAgg;
       }
     }
     board = data;
@@ -1015,7 +1152,8 @@
     board = null; selectedId = '';
     Object.keys(charts).forEach(destroyChart);
     ['student-body','detail-summary','detail-data-notes','detail-title','detail-progress','detail-stats','student-inventory','student-timeline'].forEach(function(id){var el=$(id);if(el){el.innerHTML='';el.textContent='';}});
-    ['kpi-students','kpi-active','kpi-mastery','kpi-weak'].forEach(function(id){var el=$(id);if(el)el.textContent='—';});
+    ['kpi-students','kpi-active','kpi-fsrs-retention','kpi-fsrs-long','kpi-mastery','kpi-weak'].forEach(function(id){var el=$(id);if(el)el.textContent='—';});
+    ['detail-fsrs-personal','detail-fsrs-retention'].forEach(function(id){var el=$(id);if(el){el.hidden=true;el.innerHTML='';}});
   }
   function showLogin() {
     stopAutoRefresh();clearPrivateDisplay();
@@ -1062,6 +1200,23 @@
       await openBoard(client,user);
     } catch (_) { autoFailures++; scheduleAutoRefresh(); }
   }
+  async function readCloudFsrsCounts(client) {
+    if (!client || typeof client.from !== "function" || !api.setCloudFsrsCounts) return;
+    try {
+      var query = client.from("user_fsrs_params").select("user_id, cross_day_review_count");
+      var res = await (syncCore ? syncCore.request(query, 5000) : query);
+      if (!res || res.error || !Array.isArray(res.data)) return;
+      var map = Object.create(null);
+      for (var i = 0; i < res.data.length; i++) {
+        var r = res.data[i];
+        if (r && r.user_id && r.cross_day_review_count != null) {
+          map[r.user_id] = Number(r.cross_day_review_count) || 0;
+        }
+      }
+      api.setCloudFsrsCounts(map);
+    } catch (_) {}
+  }
+
   async function ensureFull(client, epoch, force) {
     if (!client) return;
     if (fullRunning && !force) return;
@@ -1069,6 +1224,7 @@
     var token = ++fullToken;
     fullRunning = true;
     try {
+      await readCloudFsrsCounts(client);
       var payload = await readClassPayload(client, { timeout: 90000, delays: [0] });
       if (token !== fullToken || epoch !== detailEpoch) return;
       var data = api.fromSnapshot(payload);
@@ -1115,6 +1271,7 @@
     try {
       var data = await loadClass(client, user);
       if (epoch !== loadEpoch) return;
+      if (data.detailReady) await readCloudFsrsCounts(client);
       autoFailures = 0;
       paint(data);
       $("cloud-status").textContent = data.note || statusLine(data);

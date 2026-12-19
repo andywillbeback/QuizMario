@@ -668,7 +668,7 @@ assert.strictEqual(axisById(li.abilities, "collocation").n, 5);
 assert.strictEqual(axisById(li.abilities, "production").score, 60);
 assert.strictEqual(axisById(li.abilities, "production").basis, "typed");
 assert.strictEqual(axisById(li.abilities, "retention").score, 80);
-assert.strictEqual(axisById(li.abilities, "retention").basis, "learned+retention");
+assert.strictEqual(axisById(li.abilities, "retention").basis, "retention");
 assert.ok(li.summary.indexOf("5 次答题") > 0);
 assert.ok(li.summary.indexOf("10 次练习事件") > 0);
 assert.ok(li.summary.indexOf("小李") === 0);

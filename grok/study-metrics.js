@@ -800,53 +800,45 @@
   }
 
   function retentionAxis(save, events, touched, learned, solid) {
-    var learnedOk = touched >= MIN_SAMPLE;
     var daily = dailyRetention(save);
-    var reviewed = reviewEventTotals(events);
-    var stability = null;
-    var basis = "";
     if (daily.n >= MIN_SAMPLE) {
-      stability = daily.good / daily.n;
-      basis = "retention";
-    } else if (reviewed.n >= MIN_SAMPLE) {
-      stability = reviewed.good / reviewed.n;
-      basis = "review-events";
-    } else if (learnedOk) {
-      stability = solid / touched;
-      basis = "solid";
-    }
-    var learnedRatio = learnedOk ? (touched ? learned / touched : 0) : null;
-    if (learnedRatio == null && stability == null) {
       return {
         id: "retention",
         label: "巩固",
-        score: null,
-        n: Math.max(touched, daily.n, reviewed.n),
-        good: learned,
-        basis: "thin",
+        score: clampScore((daily.good / daily.n) * 100),
+        n: daily.n,
+        good: daily.good,
+        basis: "retention",
       };
     }
-    var parts = [];
-    if (learnedRatio != null) parts.push(learnedRatio);
-    if (stability != null) parts.push(stability);
-    var avg = 0;
-    for (var i = 0; i < parts.length; i++) avg += parts[i];
-    avg /= parts.length;
-    var labelBasis = learnedRatio != null && stability != null
-      ? (basis === "solid" ? "learned+solid" : "learned+" + basis)
-      : (learnedRatio != null ? "learned" : basis);
-    var n = learnedOk ? touched : 0;
-    if (basis === "retention") n = Math.max(n, daily.n);
-    else if (basis === "review-events") n = Math.max(n, reviewed.n);
-    else n = Math.max(n, touched);
-    var good = basis === "retention" ? daily.good : (basis === "review-events" ? reviewed.good : learned);
+    var reviewed = reviewEventTotals(events);
+    if (reviewed.n >= MIN_SAMPLE) {
+      return {
+        id: "retention",
+        label: "巩固",
+        score: clampScore((reviewed.good / reviewed.n) * 100),
+        n: reviewed.n,
+        good: reviewed.good,
+        basis: "review-events",
+      };
+    }
+    if (touched >= MIN_SAMPLE) {
+      return {
+        id: "retention",
+        label: "巩固",
+        score: clampScore((solid / touched) * 100),
+        n: touched,
+        good: solid,
+        basis: "solid",
+      };
+    }
     return {
       id: "retention",
       label: "巩固",
-      score: clampScore(avg * 100),
-      n: n,
-      good: good,
-      basis: labelBasis,
+      score: null,
+      n: Math.max(touched, daily.n, reviewed.n),
+      good: solid,
+      basis: "thin",
     };
   }
 
@@ -893,7 +885,7 @@
       recognition: "看英文认意思",
       collocation: "词组搭配",
       production: "中文到英文练习（可含选择题）",
-      retention: "巩固记录（合成分）",
+      retention: "跨天复习记住率（样本不足时参考已巩固占比）",
     }[axis && axis.id] || (axis && axis.label) || "这项";
   }
 
@@ -1099,10 +1091,23 @@
     "ed7b4a7e-1438-468c-bc59-b0bc2f4825eb": 40,
   };
 
+  var _cloudFsrsCounts = Object.create(null);
+
+  function setCloudFsrsCounts(map) {
+    _cloudFsrsCounts = Object.create(null);
+    var src = asObject(map);
+    var keys = Object.keys(src);
+    for (var i = 0; i < keys.length; i++) {
+      var val = num(src[keys[i]]);
+      if (val > 0) _cloudFsrsCounts[keys[i]] = val;
+    }
+  }
+
   function fsrsPersonalStatus(userId, fsrsRet) {
     var live = num(fsrsRet && fsrsRet.total);
+    var cloudCount = (userId && _cloudFsrsCounts[userId]) ? num(_cloudFsrsCounts[userId]) : 0;
     var base = (userId && FSRS_FITTED_BASELINE[userId]) ? FSRS_FITTED_BASELINE[userId] : 0;
-    var count = Math.max(live, base);
+    var count = Math.max(live, cloudCount, base);
     return {
       count: count,
       threshold: FSRS_PERSONAL_THRESHOLD,
@@ -1577,6 +1582,12 @@
         data: (st.forget && st.forget.counts) || [0, 0, 0, 0],
         lapsed: st.forget ? num(st.forget.lapsed) : 0,
       },
+      fsrsFreshness: {
+        id: "chart-student-fsrs-freshness",
+        type: "bar",
+        labels: ["短期(<7天)", "中期(7-30天)", "长期(30天+)"],
+        data: Array.isArray(st.fsrsFreshness) && st.fsrsFreshness.length === 3 ? st.fsrsFreshness.slice() : [0, 0, 0],
+      },
     };
   }
 
@@ -1696,7 +1707,7 @@
     if (st.eventSince && st.dataReadAt) notes.push("事件时间范围：" + formatWhen(st.eventSince) + " 至 " + formatWhen(st.dataReadAt) + "；存档计数保留累计历史。");
     if (st.calculationVersion) notes.push("统计版本：" + st.calculationVersion + "。");
     notes.push("遗忘节点只统计已进入SRS排程的卡片；单独的搭配或附加练习尚未排程时不计入到期数量。");
-    notes.push("认词、搭配和中文到英文练习分数使用累计练习或已加载事件；中文到英文轴可包含选择题，不能等同于独立拼写能力。巩固为进度与复习记录合成分，不是隔天测验正确率。进度指数仅对已练卡片作阶段折算，不是正确率或全部词库的掌握比例。");
+    notes.push("认词、搭配和中文到英文练习分数使用累计练习或已加载事件；中文到英文轴可包含选择题，不能等同于独立拼写能力。巩固轴优先采用跨天复习记住率（样本不足时参考已巩固占比），不再因新词数量增多而扣分。进度指数仅对已练卡片作阶段折算，不是正确率或全部词库的掌握比例。");
     var axes = st.abilities || [];
     var basisNames = { events: "答题事件", practice: "累计练习", typed: "手动拼写", cards: "词条卡记录", thin: "样本不足" };
     var samples = axes.map(function (axis) {
@@ -2097,6 +2108,18 @@
     var credit = 0;
     var learned = 0;
     var solid = 0;
+    var book = asObject(save.wrongBook);
+    var bookKeys = Object.keys(book);
+    var bookActive = 0;
+    var bookActiveWords = Object.create(null);
+    for (var b = 0; b < bookKeys.length; b++) {
+      var entry = book[bookKeys[b]];
+      if (!entry || typeof entry !== "object" || entry.active !== true) continue;
+      bookActive++;
+      var lemma = entry.lemma ? String(entry.lemma).trim().toLowerCase() : headwordFromKey(bookKeys[b]);
+      if (lemma) bookActiveWords[lemma] = true;
+      touchWeak(map, lemma, id, { book: 1, gloss: entry.gloss_zh || "" });
+    }
     var masteryBins = [0, 0, 0, 0, 0];
     var c;
     for (c = 0; c < cardKeys.length; c++) {
@@ -2109,17 +2132,12 @@
       var bin = masteryBin(card.mastery);
       masteryBins[bin]++;
       var wrongs = num(card.wrong) + spellingWrong(card.spelling) + num(card.polysemy && card.polysemy.wrong) + num(card.collocationEvidence && card.collocationEvidence.wrong);
-      if (wrongs > 0) touchWeak(map, headwordFromKey(cardKeys[c]), id, { wrong: wrongs });
-    }
-    var book = asObject(save.wrongBook);
-    var bookKeys = Object.keys(book);
-    var bookActive = 0;
-    for (var b = 0; b < bookKeys.length; b++) {
-      var entry = book[bookKeys[b]];
-      if (!entry || typeof entry !== "object" || entry.active !== true) continue;
-      bookActive++;
-      var lemma = entry.lemma ? String(entry.lemma).trim().toLowerCase() : headwordFromKey(bookKeys[b]);
-      touchWeak(map, lemma, id, { book: 1, gloss: entry.gloss_zh || "" });
+      if (wrongs > 0) {
+        var hw = headwordFromKey(cardKeys[c]);
+        var freshDays = num(card.stability) > 0 ? num(card.stability) : num(card.interval);
+        var graduated = isLearned(card) && freshDays >= 14 && !bookActiveWords[hw];
+        if (!graduated) touchWeak(map, hw, id, { wrong: wrongs });
+      }
     }
     var daily = asObject(save.daily);
     var daily7 = [];
@@ -2606,7 +2624,9 @@
       overview: true,
       students: rows,
       groups: groupStudents(rows),
-      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length },
+      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length, fsrsRetentionRate: null, fsrsLongCards: null },
+      fsrsFreshness: [0, 0, 0],
+      fsrsRetention: { hits: 0, misses: 0, total: 0, rate: null },
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
       activity: { labels: window7.labels.map(shortDay), counts: activity },
       duration: { labels: window7.labels.map(shortDay), counts: duration },
@@ -2683,6 +2703,9 @@
     var active7 = 0;
     var durationCounts = [0, 0, 0, 0, 0, 0, 0];
     var forgetTotals = emptyForget();
+    var fsrsFreshTotals = [0, 0, 0];
+    var fsrsHitsTotal = 0;
+    var fsrsMissesTotal = 0;
 
     for (var s = 0; s < order.length; s++) {
       var id = order[s];
@@ -2707,6 +2730,13 @@
         durationCounts[mi] = round1(durationCounts[mi] + minutes[mi]);
       }
       addForget(forgetTotals, snap.forgetRaw);
+      var sf = studentRow.fsrsFreshness || [0, 0, 0];
+      fsrsFreshTotals[0] += num(sf[0]);
+      fsrsFreshTotals[1] += num(sf[1]);
+      fsrsFreshTotals[2] += num(sf[2]);
+      var sr = studentRow.fsrsRetention || {};
+      fsrsHitsTotal += num(sr.hits);
+      fsrsMissesTotal += num(sr.misses);
       if (studentRow.active7) active7++;
       var modeNames = Object.keys(snap.modeCounts);
       for (var mn = 0; mn < modeNames.length; mn++) {
@@ -2729,6 +2759,8 @@
     var avg = masteryValues.length
       ? Math.round(masteryValues.reduce(function (a, b) { return a + b; }, 0) / masteryValues.length)
       : null;
+    var fsrsRetTotal = fsrsHitsTotal + fsrsMissesTotal;
+    var fsrsRetRate = fsrsRetTotal >= MIN_SAMPLE ? Math.round((fsrsHitsTotal / fsrsRetTotal) * 100) : null;
 
     return {
       empty: order.length === 0,
@@ -2739,7 +2771,11 @@
         active7: active7,
         mastery: avg,
         weak: weakList(weakMap).length,
+        fsrsRetentionRate: fsrsRetRate,
+        fsrsLongCards: fsrsFreshTotals[2],
       },
+      fsrsFreshness: fsrsFreshTotals,
+      fsrsRetention: { hits: fsrsHitsTotal, misses: fsrsMissesTotal, total: fsrsRetTotal, rate: fsrsRetRate },
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
       activity: { labels: window7.labels.map(shortDay), counts: activity },
       duration: { labels: window7.labels.map(shortDay), counts: durationCounts },
@@ -2876,6 +2912,8 @@
     studentModeMix: studentModeMix,
     accuracySeries: accuracySeries,
     lifetimeAccuracy: lifetimeAccuracy,
+    fsrsPersonalStatus: fsrsPersonalStatus,
+    setCloudFsrsCounts: setCloudFsrsCounts,
     rosterAccuracyText: rosterAccuracyText,
     fillLifetimeAccuracy: fillLifetimeAccuracy,
     studentChartSpecs: studentChartSpecs,
@@ -2910,6 +2948,8 @@
     scoreAbilities: scoreAbilities,
     studentModeMix: studentModeMix,
     accuracySeries: accuracySeries,
+    fsrsPersonalStatus: fsrsPersonalStatus,
+    setCloudFsrsCounts: setCloudFsrsCounts,
     studentChartSpecs: studentChartSpecs,
     forgetCounts: forgetCounts,
     studyMinuteSeries: studyMinuteSeries,

@@ -61,7 +61,7 @@
   }
   button.ghost { background: transparent; color: var(--cyan); border: 1px solid rgba(255,255,255,.22); font-weight: 600; }
   button.linkish { background: none; border: 0; color: var(--cyan); padding: 0; margin: 0; font-weight: 600; font-size: inherit; }
-  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+  .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
   .cards div { background: rgba(9,14,28,.46); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; padding: 10px; text-align: center; font-size: .78rem; }
   .cards b { display: block; font-size: 1.4rem; color: var(--gold); }
   .chart-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 12px; }
@@ -152,8 +152,28 @@
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
   }
   [hidden] { display: none !important; }
+  details.note-fold { margin: 4px 0 12px; }
+  details.note-fold summary { cursor: pointer; font-size: .82rem; color: rgba(190,214,255,.78); padding: 4px 0; }
+  details.note-fold .sub { margin: 6px 0 4px; }
+  .fsrs-banner { margin: 0 0 10px; padding: 11px 14px; border-radius: 12px; background: rgba(46,111,196,.14); border: 1px solid rgba(142,183,255,.32); font-size: .86rem; }
+  .fsrs-banner.unlocked { background: rgba(47,158,143,.14); border-color: rgba(125,222,200,.38); }
+  .fsrs-banner-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .fsrs-tag { font-size: .74rem; padding: 2px 8px; border-radius: 999px; background: rgba(142,183,255,.18); color: #bed6ff; font-weight: 600; }
+  .fsrs-tag.ok { background: rgba(125,222,200,.2); color: #7ddec8; }
+  .fsrs-bar-track { position: relative; height: 10px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: visible; margin-bottom: 5px; }
+  .fsrs-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5c98f0, #7ddec8); }
+  .fsrs-bar-fill.ok { background: linear-gradient(90deg, #43b59b, #7ddec8); }
+  .fsrs-bar-fill.warn { background: linear-gradient(90deg, #c9842e, #e6c98a); }
+  .fsrs-target-mark { position: absolute; left: 90%; top: -3px; bottom: -3px; width: 2px; background: #ff7fa3; border-radius: 2px; }
+  .fsrs-banner p { margin: 0; color: rgba(226,234,248,.76); font-size: .78rem; line-height: 1.45; }
+  .alert-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .72rem; font-weight: 600; margin-right: 4px; white-space: nowrap; }
+  .alert-pill.is-danger { background: rgba(225,29,72,.22); color: #ffb4c0; border: 1px solid rgba(225,29,72,.4); }
+  .alert-pill.is-warn { background: rgba(201,132,46,.22); color: #ffd9a0; border: 1px solid rgba(201,132,46,.42); }
+  .alert-pill.is-idle { background: rgba(148,163,184,.2); color: #cbd5e1; border: 1px solid rgba(148,163,184,.36); }
+  .alert-pill.is-ok { background: rgba(125,222,200,.14); color: #7ddec8; border: 1px solid rgba(125,222,200,.3); }
   @media (max-width: 800px) {
-    .cards, .chart-grid, .detail-grid { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chart-grid, .detail-grid { grid-template-columns: 1fr; }
     .span-2 { grid-column: auto; }
     body.student-open .class-only { display: none !important; }
     #detail .chart-box { height: 230px; }
@@ -194,13 +214,18 @@
       <button type="button" class="ghost" id="btn-logout">退出</button>
     </div>
     <h2 class="class-only">教师看板 · 班级云进度</h2>
-    <p class="sub class-only">看板在前台每20秒自动读取并校验；回到页面或恢复网络会自动刷新，读取失败会标明旧数据时间。图表来自云端 user_progress 和 learner_events。进度指数只对已有练习记录的词条卡作阶段折算，不是正确率，也不是全部词库的掌握比例。近 7 日折线是练习事件，不含到期信号，也不含学习分钟。学习分钟和遗忘节点（今日到期、逾期、学习中、已巩固）是另外两张图，不进入认词、搭配、产出、巩固雷达。点学员可看个人图表，以及一段给家长的简短评价。样本少于 5 次时雷达该项显示样本不足，坐标轴为灰色，不记成 0 分。名单按班级分组。一键下载一次只打包一个班级。解压后是该班每位学员一份 HTML 学情页，直接给家长打开。包里没有目录页，也没有附表。用当前已加载的数据，不另取密钥。</p>
+    <details class="note-fold class-only">
+      <summary>查看统计口径与数据说明</summary>
+      <p class="sub">看板在前台每20秒自动读取并校验；回到页面或恢复网络会自动刷新，读取失败会标明旧数据时间。图表来自云端 user_progress 和 learner_events。进度指数只对已有练习记录的词条卡作阶段折算，不是正确率，也不是全部词库的掌握比例。近 7 日折线是练习事件，不含到期信号，也不含学习分钟。学习分钟和遗忘节点（今日到期、逾期、学习中、已巩固）是另外两张图，不进入认词、搭配、产出、巩固雷达。点学员可看个人图表，以及一段给家长的简短评价。样本少于 5 次时雷达该项显示样本不足，坐标轴为灰色，不记成 0 分。名单按班级分组。一键下载一次只打包一个班级。解压后是该班每位学员一份 HTML 学情页，直接给家长打开。包里没有目录页，也没有附表。用当前已加载的数据，不另取密钥。</p>
+    </details>
     <p id="cloud-status" role="status"></p>
     <div class="cards class-only" id="kpi-strip">
       <div><b id="kpi-students">—</b>学员数</div>
       <div><b id="kpi-active">—</b>近7日活跃</div>
+      <div><b id="kpi-fsrs-retention">—</b>跨天记住率(目标90%)</div>
+      <div><b id="kpi-fsrs-long">—</b>30天+长时熟词</div>
       <div><b id="kpi-mastery">—</b>平均进度指数</div>
-      <div><b id="kpi-weak">—</b>薄弱词数</div>
+      <div><b id="kpi-weak">—</b>当前薄弱词</div>
     </div>
     <div id="empty-state" class="class-only" hidden>
       <h3>还没有学员云端进度</h3>
@@ -208,10 +233,22 @@
     </div>
     <div id="chart-grid" class="chart-grid class-only">
       <article class="panel">
-        <h3>掌握度分布</h3>
-        <p class="hint">已接触词条的 mastery 星级。0 / 0.5 / 1 / 2 / 3。</p>
-        <div class="chart-box"><canvas id="chart-mastery" aria-label="掌握度分布"></canvas></div>
-        <p class="fallback" id="chart-mastery-fallback" hidden></p>
+        <h3>全班熟词记忆保鲜期（FSRS-5）</h3>
+        <p class="hint">按每张词卡的记忆稳定度分组：短期(&lt;7天) / 中期(7–30天) / 长期(30天+)。直观体现抗遗忘拉长效果。</p>
+        <div class="chart-box"><canvas id="chart-fsrs-freshness" aria-label="全班熟词记忆保鲜期"></canvas></div>
+        <p class="fallback" id="chart-fsrs-freshness-fallback" hidden></p>
+      </article>
+      <article class="panel">
+        <h3>遗忘节点</h3>
+        <p class="hint">今日到期、逾期、学习中、已巩固。只统计已进入SRS排程的卡，一张卡只进一栏。单独搭配/附加练习未排程时不进入这四栏。逾期是本地零点前就到期的卡。这四栏不是雷达的第五轴。</p>
+        <div class="chart-box"><canvas id="chart-forget" aria-label="遗忘节点"></canvas></div>
+        <p class="fallback" id="chart-forget-fallback" hidden></p>
+      </article>
+      <article class="panel">
+        <h3>薄弱词 Top10（当前仍薄弱）</h3>
+        <p class="hint">柱长直接代表涉及学生人数，严格与排序一致；悬停查看累计信号。已学满 3 星且稳定度≥14天、不在错词本的词会自动毕业。</p>
+        <div class="chart-box tall"><canvas id="chart-weak" aria-label="薄弱词 Top10"></canvas></div>
+        <p class="fallback" id="chart-weak-fallback" hidden></p>
       </article>
       <article class="panel">
         <h3>题型 / 模式占比</h3>
@@ -226,22 +263,16 @@
         <p class="fallback" id="chart-activity-fallback" hidden></p>
       </article>
       <article class="panel">
-        <h3>薄弱词 Top10</h3>
-        <p class="hint">优先按涉及学生人数排序，再按累计信号强弱；存档和事件不重复相加。</p>
-        <div class="chart-box tall"><canvas id="chart-weak" aria-label="薄弱词 Top10"></canvas></div>
-        <p class="fallback" id="chart-weak-fallback" hidden></p>
-      </article>
-      <article class="panel">
         <h3>近7日学习分钟</h3>
         <p class="hint">全班每天的可见练习时间，单位是分钟。切走页面或超过 3 分钟没有操作的时间不计入。来自存档 studyDaily，不把 session.end 再加一遍。</p>
         <div class="chart-box"><canvas id="chart-duration" aria-label="近7日学习分钟"></canvas></div>
         <p class="fallback" id="chart-duration-fallback" hidden></p>
       </article>
-      <article class="panel">
-        <h3>遗忘节点</h3>
-        <p class="hint">今日到期、逾期、学习中、已巩固。只统计已进入SRS排程的卡，一张卡只进一栏。单独搭配/附加练习未排程时不进入这四栏。逾期是本地零点前就到期的卡。这四栏不是雷达的第五轴。</p>
-        <div class="chart-box"><canvas id="chart-forget" aria-label="遗忘节点"></canvas></div>
-        <p class="fallback" id="chart-forget-fallback" hidden></p>
+      <article class="panel span-2">
+        <h3>掌握度分布（旧星级参考）</h3>
+        <p class="hint">已接触词条的 mastery 星级。0 / 0.5 / 1 / 2 / 3（静态星级不反映逾期，建议优先看上方「记忆保鲜期」与「遗忘节点」）。</p>
+        <div class="chart-box"><canvas id="chart-mastery" aria-label="掌握度分布"></canvas></div>
+        <p class="fallback" id="chart-mastery-fallback" hidden></p>
       </article>
     </div>
     <div id="roster" class="class-only">
@@ -257,7 +288,7 @@
       <table id="students">
         <thead>
           <tr>
-            <th>学员</th><th>姓名</th><th>词库</th><th title="同一卡片只计一次">已练卡片</th><th title="云存档中所有词库累计答题次数，同一卡片答多次会累计">总练习量（次）</th><th title="今天的答题次数（答对 + 答错 + 不会），一个本地日历日。同一张卡答多次会累计。">今日练习量</th><th>正确率</th><th>待复习数量</th><th>薄弱</th><th>近7日</th><th>更新</th>
+            <th>学员</th><th>姓名</th><th>词库</th><th title="同一卡片只计一次">已练卡片</th><th title="云存档中所有词库累计答题次数，同一卡片答多次会累计">总练习量（次）</th><th title="今天的答题次数（答对 + 答错 + 不会），一个本地日历日。同一张卡答多次会累计。">今日练习量</th><th>正确率</th><th>待复习数量</th><th>薄弱</th><th>近7日</th><th>更新</th><th>预警</th>
           </tr>
         </thead>
         <tbody id="student-body"></tbody>
@@ -271,10 +302,21 @@
       </div>
       <p class="summary-kicker">简短评价</p>
       <p class="parent-summary" id="detail-summary"></p>
-      <p class="sub" id="detail-data-notes"></p>
+      <div id="detail-fsrs-personal" class="fsrs-banner" hidden></div>
+      <div id="detail-fsrs-retention" class="fsrs-banner" hidden></div>
+      <details class="note-fold">
+        <summary>展开统计口径说明</summary>
+        <p class="sub" id="detail-data-notes"></p>
+      </details>
       <div class="stat-row" id="detail-stats"></div>
       <p class="sub" id="detail-progress"></p>
       <div class="detail-grid">
+        <article class="panel span-2" data-personal-chart="fsrs-freshness">
+          <h3>熟词记忆保鲜期（FSRS-5）</h3>
+          <p class="hint" id="detail-fsrs-fresh-hint">按每张词卡的记忆稳定度分组：短期(&lt;7天) / 中期(7–30天) / 长期(30天+)。</p>
+          <div class="chart-box"><canvas id="chart-student-fsrs-freshness" aria-label="个人熟词记忆保鲜期"></canvas></div>
+          <p class="fallback" id="chart-student-fsrs-freshness-fallback" hidden></p>
+        </article>
         <article class="panel" data-personal-chart="modes">
           <h3>题型占比</h3>
           <p class="hint" id="detail-modes-hint">只统计该学员的答题。到期信号不计入。没有答题就不编造占比。</p>
@@ -356,7 +398,7 @@
 <script src="cloud-client.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="sync-core.js?v=20261120-ise1"></script>
-<script src="study-metrics.js?v=20261214-fsrsbadge"></script>
-<script src="teacher.js?v=20261212-roster-accuracy1"></script>
+<script src="study-metrics.js?v=20261219-fsrs-board"></script>
+<script src="teacher.js?v=20261219-fsrs-board"></script>
 </body>
 </html>
