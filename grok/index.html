@@ -106,7 +106,7 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
     --ink: #121722;
   }
   * { box-sizing: border-box; }
-  html, body { background: #03060f; }
+  html, body { background: #03060f; overflow-x: hidden; max-width: 100%; }
   body {
     margin: 0; min-height: 100vh;
     font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
@@ -1220,6 +1220,8 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
       position: relative;
       z-index: 6;
       min-height: 0;
+      min-width: 0;
+      max-width: 100%;
       margin: 4px 0 6px;
       padding: 8px 8px;
       background: rgba(12, 18, 36, 0.96);
@@ -1257,6 +1259,9 @@ html:not(.session-ok) #screen-gate,html:not(.session-ok) .gate-actions,html:not(
       margin-top: 4px;
     }
     body.at-play .choice {
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       padding: 8px 8px;
       font-size: .92rem;
       text-align: center;
