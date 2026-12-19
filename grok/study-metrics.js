@@ -2624,9 +2624,10 @@
       overview: true,
       students: rows,
       groups: groupStudents(rows),
-      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length, fsrsRetentionRate: null, fsrsLongCards: null },
+      kpis: { students: rows.length, active7: active7, mastery: avg, weak: classWeak.length },
       fsrsFreshness: [0, 0, 0],
       fsrsRetention: { hits: 0, misses: 0, total: 0, rate: null },
+      vocabCommonality: [],
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
       activity: { labels: window7.labels.map(shortDay), counts: activity },
       duration: { labels: window7.labels.map(shortDay), counts: duration },
@@ -2649,6 +2650,98 @@
     if (!board.integrity.ok) throw new Error("统计版本或数据校验未通过，已停止显示新的评价。请刷新后重试。");
     Object.defineProperty(board,"sourcePayload",{value:payload,enumerable:false});
     return board;
+  }
+
+  /**
+   * Class vocabulary commonality: mutually exclusive student counts per practiced word.
+   * Each student who practiced a word counts into exactly one bucket:
+   * weak (仍薄弱) | mastered (已熟练) | learning (巩固中).
+   */
+  function vocabCommonality(students, limit) {
+    var list = Array.isArray(students) ? students : [];
+    var map = Object.create(null);
+    var withInv = 0;
+    for (var i = 0; i < list.length; i++) {
+      var st = list[i];
+      var inv = st && st.inventory;
+      var practiced = inv && Array.isArray(inv.practiced) ? inv.practiced : null;
+      if (!practiced || !practiced.length) continue;
+      withInv++;
+      var learnedSet = Object.create(null);
+      var learnedList = Array.isArray(inv.learned) ? inv.learned : [];
+      for (var l = 0; l < learnedList.length; l++) {
+        var lw = learnedList[l] && learnedList[l].word ? String(learnedList[l].word).trim() : "";
+        if (lw) learnedSet[lw] = true;
+      }
+      var weakSet = Object.create(null);
+      var weakListArr = Array.isArray(inv.weak) ? inv.weak : [];
+      for (var w = 0; w < weakListArr.length; w++) {
+        var ww = weakListArr[w] && weakListArr[w].word ? String(weakListArr[w].word).trim() : "";
+        if (ww) weakSet[ww] = true;
+      }
+      var label = (st.name && String(st.name).trim()) || (st.email && String(st.email).trim()) || "学员";
+      var seen = Object.create(null);
+      for (var p = 0; p < practiced.length; p++) {
+        var item = practiced[p];
+        var word = item && item.word ? String(item.word).trim() : "";
+        if (!word || seen[word]) continue;
+        seen[word] = true;
+        var entry = map[word];
+        if (!entry) {
+          entry = {
+            word: word,
+            gloss: "",
+            practiced: 0,
+            mastered: 0,
+            learning: 0,
+            weak: 0,
+            weakNames: [],
+            _weakSeen: Object.create(null),
+          };
+          map[word] = entry;
+        }
+        if (!entry.gloss && item.gloss) entry.gloss = String(item.gloss);
+        entry.practiced += 1;
+        if (weakSet[word]) {
+          entry.weak += 1;
+          if (!entry._weakSeen[label]) {
+            entry._weakSeen[label] = true;
+            entry.weakNames.push(label);
+          }
+        } else if (learnedSet[word]) {
+          entry.mastered += 1;
+        } else {
+          entry.learning += 1;
+        }
+      }
+    }
+    var all = [];
+    var shared = [];
+    var words = Object.keys(map);
+    for (var k = 0; k < words.length; k++) {
+      var e = map[words[k]];
+      all.push(e);
+      if (e.practiced >= 2) shared.push(e);
+    }
+    var rows = (withInv >= 2 && shared.length) ? shared : all;
+    rows.sort(function (a, b) {
+      if (b.practiced !== a.practiced) return b.practiced - a.practiced;
+      if (b.weak !== a.weak) return b.weak - a.weak;
+      if (b.learning !== a.learning) return b.learning - a.learning;
+      return a.word < b.word ? -1 : a.word > b.word ? 1 : 0;
+    });
+    return rows.slice(0, limit || 12).map(function (r) {
+      return {
+        word: r.word,
+        gloss: r.gloss,
+        practiced: r.practiced,
+        mastered: r.mastered,
+        learning: r.learning,
+        weak: r.weak,
+        weakRate: r.practiced ? Math.round((r.weak / r.practiced) * 100) : 0,
+        weakNames: r.weakNames.slice(0, 8),
+      };
+    });
   }
 
   /**
@@ -2771,11 +2864,10 @@
         active7: active7,
         mastery: avg,
         weak: weakList(weakMap).length,
-        fsrsRetentionRate: fsrsRetRate,
-        fsrsLongCards: fsrsFreshTotals[2],
       },
       fsrsFreshness: fsrsFreshTotals,
       fsrsRetention: { hits: fsrsHitsTotal, misses: fsrsMissesTotal, total: fsrsRetTotal, rate: fsrsRetRate },
+      vocabCommonality: vocabCommonality(students, 12),
       mastery: { labels: MASTERY_LABELS.slice(), counts: masteryCounts },
       activity: { labels: window7.labels.map(shortDay), counts: activity },
       duration: { labels: window7.labels.map(shortDay), counts: durationCounts },
@@ -2929,6 +3021,7 @@
     classKeyOf: classKeyOf,
     groupStudents: groupStudents,
     classPack: classPack,
+    vocabCommonality: vocabCommonality,
     modeLabel: modeLabel,
     dayKey: dayKey,
     decodeReport: decodeReport,

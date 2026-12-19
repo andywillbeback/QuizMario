@@ -27,6 +27,7 @@ assert.ok(html.includes('id="chart-mastery"'), "mastery chart");
 assert.ok(html.includes('id="chart-activity"'), "activity chart");
 assert.ok(html.includes('id="chart-modes"'), "mode donut");
 assert.ok(html.includes('id="chart-weak"'), "weak-word chart");
+assert.ok(html.includes('id="chart-commonality"'), "class vocabulary commonality chart");
 assert.ok(html.includes('id="students"') && html.includes('id="empty-state"') && html.includes('id="detail"'));
 assert.ok(html.includes('id="chart-student"'), "personal line");
 assert.ok(html.includes('id="chart-radar"'), "ability radar");
@@ -87,7 +88,7 @@ assert.ok(!rowsFn.includes("mastery"), "roster rows no longer print 进度指数
 assert.ok(js.includes('statChip("进度指数", st.mastery == null ? "—" : st.mastery)'), "detail chip stays 进度指数");
 assert.ok(js.includes('data.kpis.mastery == null ? "—" : String(data.kpis.mastery)'), "KPI value stays the progress index");
 assert.ok(js.includes("fillLifetimeAccuracy"), "an overview refresh keeps a lifetime total already measured");
-assert.ok(js.includes('colspan=\\"11\\"') && !js.includes('colspan=\\"10\\"'), "class rows span the extra column");
+assert.ok(js.includes('colspan=\\"12\\"') && !js.includes('colspan=\\"10\\"') && !js.includes('colspan=\\"11\\"'), "class rows span the extra column");
 assert.ok(!html.includes("已学会"), "teacher page does not say 已学会");
 assert.ok(js.includes('statChip("待复习数量"'), "detail chips include 待复习数量");
 assert.ok(!js.includes('statChip("已学会"'), "detail chips do not say 已学会");
@@ -537,6 +538,21 @@ assert.ok(unfiled.filename.indexOf("未填班级") > 0);
 assert.strictEqual(unfiled.count, 1);
 assert.ok(Buffer.from(unfiled.bytes).toString("utf8").indexOf("小王") === -1);
 
+const commonRows = api.vocabCommonality([
+  { name: "小甲", email: "jia@school.com", id: "u-jia", inventory: { practiced: [{ word: "shared", gloss: "共享" }, { word: "solo-a", gloss: "甲独" }], learned: [{ word: "shared" }], weak: [] } },
+  { name: "小乙", email: "yi@school.com", id: "u-yi", inventory: { practiced: [{ word: "shared", gloss: "共享" }, { word: "shared", gloss: "共享" }, { word: "solo-b", gloss: "乙独" }], learned: [], weak: [{ word: "shared" }] } },
+  { name: "小丙", email: "bing@school.com", id: "u-bing", inventory: { practiced: [{ word: "shared", gloss: "共享" }], learned: [], weak: [] } },
+], 12);
+assert.strictEqual(commonRows.length, 1, "shared words are preferred when multiple learners have inventory");
+assert.strictEqual(commonRows[0].word, "shared");
+assert.strictEqual(commonRows[0].practiced, 3);
+assert.strictEqual(commonRows[0].mastered, 1);
+assert.strictEqual(commonRows[0].learning, 1);
+assert.strictEqual(commonRows[0].weak, 1);
+assert.strictEqual(commonRows[0].weak + commonRows[0].learning + commonRows[0].mastered, commonRows[0].practiced);
+assert.deepStrictEqual(commonRows[0].weakNames, ["小乙"]);
+assert.ok(JSON.stringify(commonRows).indexOf("school.com") === -1 && JSON.stringify(commonRows).indexOf("u-yi") === -1);
+
 const empty = api.buildBoard([], [], [], now);
 assert.strictEqual(empty.empty, true);
 assert.strictEqual(empty.kpis.students, 0);
@@ -960,7 +976,7 @@ const zeroed = api.scoreAbilities({
   solid: 0,
 });
 assert.strictEqual(axisById(zeroed, "retention").score, 0);
-assert.strictEqual(axisById(zeroed, "retention").basis, "learned+solid");
+assert.strictEqual(axisById(zeroed, "retention").basis, "solid");
 
 const reviewEvents = [];
 for (let r = 0; r < 4; r++) {

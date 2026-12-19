@@ -270,8 +270,82 @@
     return n + " " + suffix + " (" + pct + "%)";
   }
 
+  function renderCommonalityChart(data) {
+    if (!data) return;
+    var rows = [];
+    if (selectedClass === null) {
+      if (Array.isArray(data.vocabCommonality) && data.vocabCommonality.length) {
+        rows = data.vocabCommonality;
+      } else if (api.vocabCommonality) {
+        var allFull = (data.students || []).map(function (st) { return st.full || st; });
+        rows = api.vocabCommonality(allFull, 12);
+      }
+    } else if (api.vocabCommonality) {
+      var groups = visibleGroups(data);
+      var classStudents = [];
+      for (var g = 0; g < groups.length; g++) {
+        var gs = groups[g].students || [];
+        for (var k = 0; k < gs.length; k++) classStudents.push(gs[k].full || gs[k]);
+      }
+      rows = api.vocabCommonality(classStudents, 12);
+    }
+    if (rows.length) {
+      mountChart("chart-commonality", {
+        type: "bar",
+        data: {
+          labels: rows.map(function (r) { return r.word; }),
+          datasets: [
+            { label: "仍薄弱", data: rows.map(function (r) { return r.weak; }), backgroundColor: "#c45b7a", borderRadius: 4 },
+            { label: "巩固中", data: rows.map(function (r) { return r.learning; }), backgroundColor: "#e6c98a", borderRadius: 4 },
+            { label: "已熟练", data: rows.map(function (r) { return r.mastered; }), backgroundColor: "#7ddec8", borderRadius: 4 },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: axisColor(), boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  var idx = items && items[0] ? items[0].dataIndex : -1;
+                  var row = rows[idx];
+                  if (!row) return "";
+                  return row.word + (row.gloss ? "（" + row.gloss + "）" : "") + " · 共 " + row.practiced + " 人已练";
+                },
+                label: function (ctx) {
+                  var row = rows[ctx.dataIndex];
+                  var pct = row && row.practiced ? Math.round((Number(ctx.raw) / row.practiced) * 100) : 0;
+                  return ctx.dataset.label + "：" + ctx.raw + " 人 (" + pct + "%)";
+                },
+                afterBody: function (items) {
+                  var idx = items && items[0] ? items[0].dataIndex : -1;
+                  var row = rows[idx];
+                  if (!row || !row.weakNames || !row.weakNames.length) return "";
+                  var shown = row.weakNames.slice(0, 6).join("、");
+                  return "仍薄弱名单：" + shown + (row.weak > 6 ? " 等" + row.weak + "人" : "");
+                },
+              },
+            },
+          },
+          scales: {
+            x: { stacked: true, beginAtZero: true, ticks: { color: axisColor(), precision: 0 }, grid: { color: "rgba(190,214,255,.12)" } },
+            y: { stacked: true, ticks: { color: axisColor() }, grid: { color: "rgba(190,214,255,.12)" } },
+          },
+        },
+      }, rows.map(function (r) {
+        return r.word + "（共" + r.practiced + "人：薄弱" + r.weak + " / 巩固中" + r.learning + " / 已熟练" + r.mastered + "）";
+      }).join("\n"));
+    } else {
+      destroyChart("chart-commonality");
+      showFallback("chart-commonality", data.detailReady === false ? "正在同步全班共学词分布…" : "暂无多人共学词汇数据");
+    }
+  }
+
   function renderCharts(data) {
     if (!data) return;
+    renderCommonalityChart(data);
     var masteryTotal = sumCounts(data.mastery.counts);
     mountChart("chart-mastery", {
       type: "bar",
@@ -459,13 +533,13 @@
     $("kpi-active").textContent = String(data.kpis.active7);
     var retEl = $("kpi-fsrs-retention");
     if (retEl) {
-      var rate = data.kpis.fsrsRetentionRate;
+      var rate = data.fsrsRetention && data.fsrsRetention.rate != null ? data.fsrsRetention.rate : null;
       retEl.textContent = rate == null ? "—" : rate + "%";
     }
     var longEl = $("kpi-fsrs-long");
     if (longEl) {
-      var longN = data.kpis.fsrsLongCards;
-      longEl.textContent = longN == null ? "—" : String(longN);
+      var fresh = Array.isArray(data.fsrsFreshness) ? data.fsrsFreshness : null;
+      longEl.textContent = fresh && sumCounts(fresh) > 0 ? String(fresh[2]) : "—";
     }
     $("kpi-mastery").textContent = data.kpis.mastery == null ? "—" : String(data.kpis.mastery);
     $("kpi-weak").textContent = String(data.kpis.weak);
@@ -1070,13 +1144,18 @@
       }
       if (sumCounts(freshAgg) > 0) {
         data.fsrsFreshness = freshAgg;
-        if (data.kpis) data.kpis.fsrsLongCards = freshAgg[2];
       }
       var rtAgg = hitsAgg + missesAgg;
       if (rtAgg >= api.MIN_SAMPLE) {
         var rateAgg = Math.round((hitsAgg / rtAgg) * 100);
         data.fsrsRetention = { hits: hitsAgg, misses: missesAgg, total: rtAgg, rate: rateAgg };
-        if (data.kpis) data.kpis.fsrsRetentionRate = rateAgg;
+      }
+      if ((!data.vocabCommonality || !data.vocabCommonality.length) && api.vocabCommonality) {
+        var fullList = [];
+        for (var m = 0; m < list.length; m++) {
+          if (list[m].full) fullList.push(list[m].full);
+        }
+        if (fullList.length) data.vocabCommonality = api.vocabCommonality(fullList, 12);
       }
     }
     board = data;
@@ -1423,7 +1502,10 @@
   if (classSelect) {
     classSelect.addEventListener("change", function () {
       selectedClass = classKeyFromOption(classSelect.value);
-      if (board) renderTable(board);
+      if (board) {
+        renderTable(board);
+        renderCommonalityChart(board);
+      }
       if (selectedClass === null || !board) return;
       var still = false;
       var students = board.students || [];

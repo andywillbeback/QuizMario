@@ -225,7 +225,7 @@
       <div><b id="kpi-fsrs-retention">—</b>跨天记住率(目标90%)</div>
       <div><b id="kpi-fsrs-long">—</b>30天+长时熟词</div>
       <div><b id="kpi-mastery">—</b>平均进度指数</div>
-      <div><b id="kpi-weak">—</b>当前薄弱词</div>
+      <div><b id="kpi-weak">—</b>当前薄弱词数</div>
     </div>
     <div id="empty-state" class="class-only" hidden>
       <h3>还没有学员云端进度</h3>
@@ -251,6 +251,12 @@
         <p class="fallback" id="chart-weak-fallback" hidden></p>
       </article>
       <article class="panel">
+        <h3>全班词汇共性图（共学高频词分层）</h3>
+        <p class="hint">按全班共同练过的人数排 Top12，拆分为「仍薄弱 / 巩固中 / 已熟练」三段，备课一眼看出共性卡点（支持按班级筛选）。</p>
+        <div class="chart-box tall"><canvas id="chart-commonality" aria-label="全班词汇共性图"></canvas></div>
+        <p class="fallback" id="chart-commonality-fallback" hidden></p>
+      </article>
+      <article class="panel">
         <h3>题型 / 模式占比</h3>
         <p class="hint">只统计答题事件（看英选义、拼写、完形、看义产出、搭配、一词多义等）；到期信号与错词本标记不计入。</p>
         <div class="chart-box"><canvas id="chart-modes" aria-label="题型与模式占比"></canvas></div>
@@ -268,7 +274,7 @@
         <div class="chart-box"><canvas id="chart-duration" aria-label="近7日学习分钟"></canvas></div>
         <p class="fallback" id="chart-duration-fallback" hidden></p>
       </article>
-      <article class="panel span-2">
+      <article class="panel">
         <h3>掌握度分布（旧星级参考）</h3>
         <p class="hint">已接触词条的 mastery 星级。0 / 0.5 / 1 / 2 / 3（静态星级不反映逾期，建议优先看上方「记忆保鲜期」与「遗忘节点」）。</p>
         <div class="chart-box"><canvas id="chart-mastery" aria-label="掌握度分布"></canvas></div>
@@ -398,7 +404,7 @@
 <script src="cloud-client.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="sync-core.js?v=20261120-ise1"></script>
-<script src="study-metrics.js?v=20261219-fsrs-board"></script>
-<script src="teacher.js?v=20261219-fsrs-board"></script>
+<script src="study-metrics.js?v=20261219-fsrs-board2"></script>
+<script src="teacher.js?v=20261219-fsrs-board2"></script>
 </body>
 </html>
