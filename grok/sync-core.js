@@ -76,12 +76,26 @@
   /* Add only this writer's changes since its acknowledged baseline. Counters
      accumulate; SRS state uses the latest save when both writers changed it.
      A write receipt makes an uncertain/duplicated delivery idempotent. */
+  function mustQueues() {
+    if (typeof QuizMarioQueues !== 'undefined' && QuizMarioQueues) return QuizMarioQueues;
+    try {
+      if (typeof require === 'function') return require('./review-queues.js');
+    } catch (_) {}
+    return null;
+  }
   function reconcile(base, local, remote) {
     base = compact(base); local = compact(local); remote = compact(remote);
     var preferLocal = Date.parse(local.updatedAt || 0) >= Date.parse(remote.updatedAt || 0);
     function merge(b,l,r,path) {
       if (path.length === 3 && path[0] === 'cards' && path[2] === 'alsReviewThrough') {
         return Math.max(Number(b) || 0, Number(l) || 0, Number(r) || 0);
+      }
+      if (path.length === 1 && path[0] === 'mustPractice') {
+        if (b == null && l == null && r == null) return undefined;
+        var queues = mustQueues();
+        if (queues && typeof queues.mergeMustPractice === 'function') {
+          return queues.mergeMustPractice(b, l, r);
+        }
       }
       if (counter(path) && typeof l === 'number' && typeof r === 'number') {
         var start = typeof b === 'number' ? b : 0;
