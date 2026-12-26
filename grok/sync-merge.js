@@ -143,30 +143,52 @@
     return isFinite(n) && n > 0 ? n : 0;
   }
 
+  /** Local YYYY-MM-DD, matching srs-rules calendarDay. */
+  function calendarDay(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return "";
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function sameDayClearAt(value, day) {
+    var at = positiveTime(value);
+    if (!at || !day) return 0;
+    return calendarDay(at) === String(day) ? at : 0;
+  }
+
   /**
    * Same-day mustPractice merge. The later calendar day wins and drops an
    * older clear. On one day, clearedAt and doneToday take Math.max.
+   * A clearedAt whose local calendar day is not `day` is dropped.
    */
   function mergeMustPractice(local, remote) {
-    var a = local && typeof local === "object" ? local : {};
-    var b = remote && typeof remote === "object" ? remote : {};
-    var dayA = String(a.day || "");
-    var dayB = String(b.day || "");
-    var day = dayA > dayB ? dayA : dayB;
+    var rows = [];
+    if (local && typeof local === "object") rows.push(local);
+    if (remote && typeof remote === "object") rows.push(remote);
+    if (!rows.length) return undefined;
+    var day = "";
+    var i;
+    for (i = 0; i < rows.length; i++) {
+      var d = String(rows[i].day || "");
+      if (d > day) day = d;
+    }
     var next = { day: day, started: false, dismissed: false };
-    var rows = [a, b];
     var clearedAt = 0;
     var done = 0;
-    var i;
+    var cleared = false;
     for (i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (String(row.day || "") !== day) continue;
       if (row.started) next.started = true;
       if (row.dismissed) next.dismissed = true;
-      if (row.cleared) next.cleared = true;
-      clearedAt = Math.max(clearedAt, positiveTime(row.clearedAt));
+      var at = sameDayClearAt(row.clearedAt, day);
+      if (row.cleared && (!positiveTime(row.clearedAt) || at)) cleared = true;
+      clearedAt = Math.max(clearedAt, at);
       done = Math.max(done, doneTodayCount(row));
     }
+    if (cleared) next.cleared = true;
     if (clearedAt) next.clearedAt = clearedAt;
     if (done) next.doneToday = done;
     return next;

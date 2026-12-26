@@ -203,6 +203,22 @@
     return isFinite(n) && n > 0 ? n : 0;
   }
 
+  /** Local YYYY-MM-DD, matching srs-rules calendarDay. */
+  function calendarDay(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return "";
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  /** Keep clearedAt only when its own local calendar day is `day`. */
+  function sameDayClearAt(value, day) {
+    var at = positiveTime(value);
+    if (!at || !day) return 0;
+    return calendarDay(at) === String(day) ? at : 0;
+  }
+
   function doneTodayCount(row) {
     var n = Math.floor(Number(row && row.doneToday) || 0);
     return isFinite(n) && n > 0 ? n : 0;
@@ -210,9 +226,12 @@
 
   /**
    * Today's gate row. A different calendar day drops started, dismissed,
-   * the same-day clear, clearedAt, and doneToday. Those fields are
-   * omitted unless set, so a save that never cleared does not write
-   * false or zero over another device.
+   * the same-day clear, clearedAt, and doneToday. A rolled-forward row
+   * can still carry an earlier day's clearedAt after old main rewrote
+   * `day` to today; that timestamp is kept only when its own local
+   * calendar day is today. Those fields are omitted unless set, so a
+   * save that never cleared does not write false or zero over another
+   * device.
    */
   function freshDailyGate(record, day) {
     var row = record && typeof record === "object" ? record : {};
@@ -224,9 +243,9 @@
       dismissed: same && !!row.dismissed,
     };
     if (same) {
-      var since = positiveTime(row.clearedAt);
+      var since = sameDayClearAt(row.clearedAt, today);
       if (since) next.clearedAt = since;
-      if (row.cleared) next.cleared = true;
+      if (row.cleared && (!positiveTime(row.clearedAt) || since)) next.cleared = true;
       var done = doneTodayCount(row);
       if (done) next.doneToday = done;
     }
@@ -296,8 +315,9 @@
       if (String(row.day || "") !== day) continue;
       if (row.started) next.started = true;
       if (row.dismissed) next.dismissed = true;
-      if (row.cleared) cleared = true;
-      clearedAt = Math.max(clearedAt, positiveTime(row.clearedAt));
+      var at = sameDayClearAt(row.clearedAt, day);
+      if (row.cleared && (!positiveTime(row.clearedAt) || at)) cleared = true;
+      clearedAt = Math.max(clearedAt, at);
       done = Math.max(done, doneTodayCount(row));
     }
     if (cleared) next.cleared = true;
@@ -671,7 +691,7 @@
     opts = opts || {};
     var day = opts.day == null ? "" : String(opts.day);
     var gate = freshDailyGate(opts.record, day);
-    var cutoff = gate.clearedAt || 0;
+    var cutoff = sameDayClearAt(gate.clearedAt, day);
     if (gate.cleared && !cutoff) return [];
     var book = opts.book || {};
     var due = [];

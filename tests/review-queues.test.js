@@ -8,6 +8,11 @@ const rq = require("../review-queues");
 
 const T0 = 1700000000000;
 
+function dayMs(day, offset) {
+  const parts = String(day).split("-").map(Number);
+  return new Date(parts[0], parts[1] - 1, parts[2], 8, 0, 0).getTime() + (offset || 0);
+}
+
 function word(text) {
   return { word: text, meaning_zh: text + "义" };
 }
@@ -557,7 +562,7 @@ console.log("review-queues ok");
   assert.deepStrictEqual(ids(queue(dismissed, day)), ["y", "due-later", "als-later"],
     "never having cleared still lets later items enter");
 
-  const leftover = rq.noteMustRoundEnd(dismissed, day, 2, T0);
+  const leftover = rq.noteMustRoundEnd(dismissed, day, 2, dayMs(day));
   assert.strictEqual(leftover.cleared, false, "leftover round is not a clear");
   assert.ok(!leftover.record.cleared);
   assert.ok(!leftover.record.clearedAt, "a leftover round does not start observation");
@@ -579,7 +584,7 @@ console.log("review-queues ok");
     missCount: function () { return 0; },
   }).length, 0, "a 1/1 due card is held for the day under FSRS-5");
 
-  const clearAt = T0 + 1000;
+  const clearAt = dayMs(day, 1000);
   const done = rq.noteMustRoundEnd(leftover.record, day, 0, clearAt);
   assert.strictEqual(done.cleared, true, "an empty round is 今日必练清空了");
   assert.strictEqual(done.record.cleared, true);
@@ -737,19 +742,19 @@ console.log("review-queues ok");
   const open = { day: day, started: true, dismissed: true };
   assert.ok(!rq.markDailyGate(open, day, "start").cleared, "start is not a clear");
   assert.ok(!rq.markDailyGate(open, day, "dismiss").cleared, "dismiss is not a clear");
-  const leftover = rq.noteMustRoundEnd(open, day, 2, T0);
+  const leftover = rq.noteMustRoundEnd(open, day, 2, dayMs(day));
   assert.strictEqual(leftover.cleared, false, "a leftover round is not a clear");
   assert.ok(!leftover.record.clearedAt);
 
   // The end screen never ran. The last 记住了 still reports an empty rebuilt queue.
-  const missedScreen = rq.noteMustRoundEnd(open, day, 0, T0 + 80);
+  const missedScreen = rq.noteMustRoundEnd(open, day, 0, dayMs(day, 80));
   assert.strictEqual(missedScreen.cleared, true, "an empty must queue writes the clear without the end screen");
   assert.strictEqual(missedScreen.record.cleared, true);
-  assert.strictEqual(missedScreen.record.clearedAt, T0 + 80);
+  assert.strictEqual(missedScreen.record.clearedAt, dayMs(day, 80));
   assert.strictEqual(missedScreen.record.started, true);
   assert.strictEqual(missedScreen.record.dismissed, true);
 
-  const oldYellow = { lemmaKey: "y", cardKey: "old-yellow", active: true, lemma: "beta", practiceMissAt: T0 };
+  const oldYellow = { lemmaKey: "y", cardKey: "old-yellow", active: true, lemma: "beta", practiceMissAt: dayMs(day) };
   const due = [{ key: "due-plain", word: "plain", dueAt: 1 }];
   const als = [{ key: "als-tip", alsReviewAt: 3 }];
   function tone(item) {
@@ -762,12 +767,12 @@ console.log("review-queues ok");
     day: day, record: missedScreen.record, book: { y: oldYellow }, missCount: tone,
   }), [], "after the missed end screen, due, old yellow, and ALS do not refill");
 
-  const green = { lemmaKey: "g", cardKey: "green-phrase", active: true, lemma: "a lot of", practiceMissAt: T0 + 200 };
+  const green = { lemmaKey: "g", cardKey: "green-phrase", active: true, lemma: "a lot of", practiceMissAt: dayMs(day, 200) };
   const book = { y: oldYellow, g: green };
   assert.deepStrictEqual(rq.buildMustQueue([], [green], [], {
     day: day, record: missedScreen.record, book: book, missCount: tone,
   }), [], "a first miss stays green and stays out");
-  const again = { lemmaKey: "a", cardKey: "again", active: true, lemma: "take part in", practiceMissAt: T0 + 300 };
+  const again = { lemmaKey: "a", cardKey: "again", active: true, lemma: "take part in", practiceMissAt: dayMs(day, 300) };
   book.a = again;
   const returned = rq.buildMustQueue(due, [oldYellow, green, again], als, {
     day: day, record: missedScreen.record, book: book, missCount: tone,
@@ -777,7 +782,7 @@ console.log("review-queues ok");
 
   const rebased = rq.retainMustClear(missedScreen.record, open);
   assert.strictEqual(rebased.cleared, true, "a rebase that omits the new clear puts it back");
-  assert.strictEqual(rebased.clearedAt, T0 + 80);
+  assert.strictEqual(rebased.clearedAt, dayMs(day, 80));
   assert.strictEqual(rebased.dismissed, true);
   const nextDay = rq.retainMustClear(missedScreen.record, { day: next, started: false, dismissed: false });
   assert.ok(!nextDay.cleared, "the next day does not keep the same-day flag");
@@ -795,7 +800,7 @@ console.log("review-queues ok");
   };
   const merged = core.reconcile(server, answered, server);
   assert.strictEqual(merged.mustPractice.cleared, true, "rebasing onto the server keeps the clear just written");
-  assert.strictEqual(merged.mustPractice.clearedAt, T0 + 80);
+  assert.strictEqual(merged.mustPractice.clearedAt, dayMs(day, 80));
 
   const grokGame = fs.readFileSync(path.join(root, "grok/game.js"), "utf8");
   const confirm = grokGame.slice(grokGame.indexOf("function confirmCorrect"), grokGame.indexOf("function recordCollocationAnswer"));
@@ -827,7 +832,7 @@ console.log("review-queues ok");
     started: true,
     dismissed: true,
     cleared: true,
-    clearedAt: T0,
+    clearedAt: dayMs(day),
     doneToday: 40,
   };
   const rolled = rq.freshDailyGate(clearedYesterday, next);
@@ -859,7 +864,7 @@ console.log("review-queues ok");
 
   const sameDay = rq.freshDailyGate(clearedYesterday, day);
   assert.strictEqual(sameDay.cleared, true);
-  assert.strictEqual(sameDay.clearedAt, T0);
+  assert.strictEqual(sameDay.clearedAt, dayMs(day));
   assert.deepStrictEqual(rq.buildMustQueue(due, [yellow], als, {
     day: day,
     book: { y: yellow },
@@ -867,7 +872,7 @@ console.log("review-queues ok");
     missCount: tone,
   }), [], "the same day after a clear stays empty until a newer miss");
 
-  yellow.practiceMissAt = T0 + 20;
+  yellow.practiceMissAt = dayMs(day, 20);
   yellow.active = true;
   const reentry = rq.buildMustQueue(due, [yellow], als, {
     day: day,
@@ -949,10 +954,10 @@ console.log("review-queues ok");
   const empty = queue(day, record, hold);
   assert.strictEqual(empty.length, 0, "after 40 completions the capped queue is empty");
   assert.notStrictEqual(naive, empty.length);
-  const done = rq.noteMustRoundEnd(record, day, empty.length, T0 + 4000);
+  const done = rq.noteMustRoundEnd(record, day, empty.length, dayMs(day, 4000));
   assert.strictEqual(done.cleared, true, "hitting 0 after the daily 40 writes the real clear");
   assert.strictEqual(done.record.cleared, true);
-  assert.strictEqual(done.record.clearedAt, T0 + 4000);
+  assert.strictEqual(done.record.clearedAt, dayMs(day, 4000));
   assert.strictEqual(done.record.doneToday, 40);
 
   const tomorrow = queue(next, done.record, hold);
@@ -982,7 +987,7 @@ console.log("review-queues ok");
     record = rq.noteMustCompleted(record, day, 1);
   }
   assert.strictEqual(queue().length, 0);
-  const done = rq.noteMustRoundEnd(record, day, 0, T0 + 50);
+  const done = rq.noteMustRoundEnd(record, day, 0, dayMs(day, 50));
   assert.strictEqual(done.cleared, true, "a short day still clears at 0");
 }
 
@@ -1022,12 +1027,12 @@ console.log("review-queues ok");
   const merge = require("../grok/sync-merge");
   const day = "2026-12-26";
   const next = "2026-12-27";
-  const local = { day: day, started: true, dismissed: false, doneToday: 12, cleared: true, clearedAt: T0 + 9 };
+  const local = { day: day, started: true, dismissed: false, doneToday: 12, cleared: true, clearedAt: dayMs(day, 9) };
   const remote = { day: day, started: false, dismissed: true, doneToday: 7 };
   const merged = rq.mergeMustPractice(local, remote);
   assert.strictEqual(merged.doneToday, 12, "same-day merge keeps the higher completed count");
   assert.strictEqual(merged.cleared, true);
-  assert.strictEqual(merged.clearedAt, T0 + 9);
+  assert.strictEqual(merged.clearedAt, dayMs(day, 9));
   assert.strictEqual(merged.started, true);
   assert.strictEqual(merged.dismissed, true);
 
@@ -1039,7 +1044,7 @@ console.log("review-queues ok");
 
   const syncMerged = merge.mergeMustPractice(remote, local);
   assert.strictEqual(syncMerged.doneToday, 12);
-  assert.strictEqual(syncMerged.clearedAt, T0 + 9);
+  assert.strictEqual(syncMerged.clearedAt, dayMs(day, 9));
 
   const base = { updatedAt: "2026-12-26T01:00:00.000Z", mustPractice: { day: day, started: true }, cards: {} };
   const localSave = {
@@ -1049,13 +1054,13 @@ console.log("review-queues ok");
   };
   const remoteSave = {
     updatedAt: "2026-12-26T03:00:00.000Z",
-    mustPractice: { day: day, started: true, doneToday: 7, cleared: true, clearedAt: T0 + 9 },
+    mustPractice: { day: day, started: true, doneToday: 7, cleared: true, clearedAt: dayMs(day, 9) },
     cards: {},
   };
   const reconciled = core.reconcile(base, localSave, remoteSave);
   assert.strictEqual(reconciled.mustPractice.doneToday, 12, "sync-core keeps the higher same-day doneToday");
   assert.strictEqual(reconciled.mustPractice.cleared, true);
-  assert.strictEqual(reconciled.mustPractice.clearedAt, T0 + 9);
+  assert.strictEqual(reconciled.mustPractice.clearedAt, dayMs(day, 9));
 
   const nextSave = core.reconcile(localSave, {
     updatedAt: "2026-12-27T01:00:00.000Z",
@@ -1069,8 +1074,43 @@ console.log("review-queues ok");
 
 {
   const grokIndex = fs.readFileSync(path.join(root, "grok/index.html"), "utf8");
-  assert.ok(grokIndex.includes('review-queues.js?v=20261226-must40'));
-  assert.ok(grokIndex.includes('game.js?v=20261226-must40'));
-  assert.ok(grokIndex.includes('sync-core.js?v=20261226-must40'));
-  assert.ok(grokIndex.includes('sync-merge.js?v=20261226-must40'));
+  assert.ok(grokIndex.includes('review-queues.js?v=20261226-stale1'));
+  assert.ok(grokIndex.includes('game.js?v=20261226-stale1'));
+  assert.ok(grokIndex.includes('sync-core.js?v=20261226-stale1'));
+  assert.ok(grokIndex.includes('sync-merge.js?v=20261226-stale1'));
+}
+
+{
+  const rq = require("../grok/review-queues");
+  const merge = require("../grok/sync-merge");
+  const today = "2026-12-26";
+  const yesterdayTs = dayMs("2026-12-25", 14 * 60 * 60 * 1000);
+  const stale = { day: today, started: true, dismissed: true, clearedAt: yesterdayTs };
+  const gate = rq.freshDailyGate(stale, today);
+  assert.strictEqual(gate.day, today);
+  assert.strictEqual(gate.started, true);
+  assert.strictEqual(gate.dismissed, true);
+  assert.ok(!gate.clearedAt, "a rolled-forward row drops an earlier day's clearedAt");
+  assert.ok(!gate.cleared);
+
+  const merged = rq.mergeMustPractice(stale, { day: today, started: true });
+  assert.ok(!merged.clearedAt, "merge drops a rolled-forward clearedAt from yesterday");
+  const syncMerged = merge.mergeMustPractice(stale, { day: today, dismissed: true });
+  assert.ok(!syncMerged.clearedAt);
+  assert.strictEqual(merge.mergeMustPractice(null, null), undefined);
+  assert.strictEqual(merge.mergeMustPractice(undefined, undefined), undefined);
+
+  const due = [];
+  for (let i = 0; i < 50; i++) due.push({ key: "due-" + i, word: "due" + i, dueAt: i + 1 });
+  const yellow = { lemmaKey: "y", cardKey: "yellow-old", active: true, lemma: "yellow", practiceMissAt: yesterdayTs };
+  const queued = rq.buildMustQueue(due, [yellow], [{ key: "als-old", alsReviewAt: 3 }], {
+    day: today,
+    book: { y: yellow },
+    record: stale,
+    missCount: function (item) { return (item.key || item.cardKey) === "yellow-old" ? 2 : 0; },
+  });
+  assert.strictEqual(queued.length, 40, "a stale rolled-forward clearedAt does not empty today's 今日必练");
+  assert.strictEqual(queued[0].cardKey, "yellow-old");
+  assert.ok(queued.some(function (item) { return item.key === "due-0"; }),
+    "today's due cards return when the stored clearedAt belongs to an earlier day");
 }

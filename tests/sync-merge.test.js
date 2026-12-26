@@ -130,23 +130,34 @@ assert.strictEqual(m.normalizeCloudSave({ save: "not-json{" }), null);
   const grok = require("../grok/sync-merge.js");
   const day = "2026-12-26";
   const next = "2026-12-27";
+  function dayMs(on, offset) {
+    const parts = String(on).split("-").map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2], 8, 0, 0).getTime() + (offset || 0);
+  }
   const merged = grok.mergeMustPractice(
-    { day: day, started: true, doneToday: 4, clearedAt: 10 },
-    { day: day, dismissed: true, doneToday: 9, cleared: true, clearedAt: 20 }
+    { day: day, started: true, doneToday: 4, clearedAt: dayMs(day, 10) },
+    { day: day, dismissed: true, doneToday: 9, cleared: true, clearedAt: dayMs(day, 20) }
   );
   assert.strictEqual(merged.doneToday, 9);
   assert.strictEqual(merged.cleared, true);
-  assert.strictEqual(merged.clearedAt, 20);
+  assert.strictEqual(merged.clearedAt, dayMs(day, 20));
   assert.strictEqual(merged.started, true);
   assert.strictEqual(merged.dismissed, true);
   const rolled = grok.mergeMustPractice(
-    { day: day, cleared: true, clearedAt: 20, doneToday: 40 },
+    { day: day, cleared: true, clearedAt: dayMs(day, 20), doneToday: 40 },
     { day: next, started: false, dismissed: false }
   );
   assert.strictEqual(rolled.day, next);
   assert.ok(!rolled.cleared);
   assert.ok(!rolled.clearedAt);
   assert.ok(!rolled.doneToday);
+  const stale = grok.mergeMustPractice(
+    { day: day, started: true, dismissed: true, clearedAt: dayMs("2026-12-25") },
+    { day: day, started: true }
+  );
+  assert.ok(!stale.clearedAt, "a rolled-forward clearedAt from yesterday is dropped");
+  assert.strictEqual(grok.mergeMustPractice(null, null), undefined);
+  assert.strictEqual(grok.mergeMustPractice(undefined, undefined), undefined);
 }
 
 console.log("sync-merge tests passed");
