@@ -29,14 +29,21 @@
  *   A real clear is a 今日必练 round whose rebuilt queue is empty. That
  *   stores cleared for today and clearedAt on the mustPractice row as
  *   soon as the last answer empties it, even if 「今日必练清空了」 never
- *   paints. clearedAt stays across calendar days. A rebase keeps the
- *   newer clear.
- *   Due cards, older wrong-book rows, ALS suggestions, and continuing
- *   streaks do not refill 今日必练 after that time. A wrong answer after
- *   clearedAt can bring that one card back the same day, and it can
- *   still come back on a later day. A leftover round does not set the
- *   clear. An empty queue before any clear does not either. The wrong
- *   book and SM-2 scheduling stay; rows are not deleted.
+ *   paints. cleared and clearedAt apply only while record.day is today.
+ *   A later calendar day drops both, so due cards, active wrong-book
+ *   rows, and ALS nominations return. A rebase keeps the newer same-day
+ *   clear and the higher same-day doneToday count.
+ *   After a same-day clear, due cards, older wrong-book rows, ALS
+ *   suggestions, and continuing streaks do not refill 今日必练. A wrong
+ *   answer after clearedAt can bring that one card back the same day.
+ *   A leftover round does not set the clear. An empty queue before any
+ *   clear does not either. The wrong book and SM-2 scheduling stay;
+ *   rows are not deleted.
+ *   今日必练 shows at most MUST_DAILY_CAP (40) cards per calendar day.
+ *   doneToday counts cards that left the queue today. The visible
+ *   remainder is the capped queue, so a 200-card backlog counts down
+ *   40 → 0 and then clears. Tomorrow takes the next 40. Same-day
+ *   mid-streak cards stay in even when that would pass the cap.
  *
  * 继续闯关
  *   Always "latest" (the frontier group, English → meaning). Due and
@@ -63,7 +70,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   var WRONG_BOOK_GRADUATE = 2;
   var DUE_PASS_GRADUATE = 1;
-  var MUST_DAILY_CAP = 300;
+  var MUST_DAILY_CAP = 40;
 
   function lemmaKey(track, word) {
     var api = typeof globalThis !== "undefined" ? globalThis.QuizMarioSense : null;
@@ -196,11 +203,16 @@
     return isFinite(n) && n > 0 ? n : 0;
   }
 
+  function doneTodayCount(row) {
+    var n = Math.floor(Number(row && row.doneToday) || 0);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
   /**
    * Today's gate row. A different calendar day drops started, dismissed,
-   * and the same-day clear. clearedAt is the last real clear and stays
-   * across days. Both are omitted unless set, so a save that never
-   * cleared does not write false or zero over another device.
+   * the same-day clear, clearedAt, and doneToday. Those fields are
+   * omitted unless set, so a save that never cleared does not write
+   * false or zero over another device.
    */
   function freshDailyGate(record, day) {
     var row = record && typeof record === "object" ? record : {};
@@ -211,9 +223,13 @@
       started: same && !!row.started,
       dismissed: same && !!row.dismissed,
     };
-    var since = positiveTime(row.clearedAt);
-    if (since) next.clearedAt = since;
-    if (same && row.cleared) next.cleared = true;
+    if (same) {
+      var since = positiveTime(row.clearedAt);
+      if (since) next.clearedAt = since;
+      if (row.cleared) next.cleared = true;
+      var done = doneTodayCount(row);
+      if (done) next.doneToday = done;
+    }
     return next;
   }
 
@@ -241,19 +257,62 @@
     return { record: next, cleared: cleared };
   }
 
+  /** One card left today's 今日必练 queue. doneToday drives the daily cap. */
+  function noteMustCompleted(record, day, count) {
+    var next = freshDailyGate(record, day);
+    var add = Math.floor(Number(count));
+    if (!isFinite(add) || add < 1) add = 1;
+    next.doneToday = doneTodayCount(next) + add;
+    return next;
+  }
+
   /**
-   * Keep a clear that one copy has and the other lost. Incoming supplies
-   * the day and the start/dismiss flags. The later clearedAt wins. The
-   * same-day cleared flag stays only when that day is still the row's day.
+   * Merge mustPractice copies. The later calendar day wins and drops an
+   * older clear. On the same day, started/dismissed/cleared stay if any
+   * copy has them, and clearedAt / doneToday take Math.max.
+   */
+  function mergeMustPractice(a, b, c) {
+    var rows = [];
+    if (a && typeof a === "object") rows.push(a);
+    if (b && typeof b === "object") rows.push(b);
+    if (c && typeof c === "object") rows.push(c);
+    if (!rows.length) return undefined;
+    var day = "";
+    var i;
+    for (i = 0; i < rows.length; i++) {
+      var d = String(rows[i].day || "");
+      if (d > day) day = d;
+    }
+    var next = {
+      day: day,
+      started: false,
+      dismissed: false,
+    };
+    var clearedAt = 0;
+    var done = 0;
+    var cleared = false;
+    for (i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (String(row.day || "") !== day) continue;
+      if (row.started) next.started = true;
+      if (row.dismissed) next.dismissed = true;
+      if (row.cleared) cleared = true;
+      clearedAt = Math.max(clearedAt, positiveTime(row.clearedAt));
+      done = Math.max(done, doneTodayCount(row));
+    }
+    if (cleared) next.cleared = true;
+    if (clearedAt) next.clearedAt = clearedAt;
+    if (done) next.doneToday = done;
+    return next;
+  }
+
+  /**
+   * Keep a clear that one copy has and the other lost. The later
+   * calendar day wins. Same-day copies keep the later clearedAt and
+   * the higher doneToday.
    */
   function retainMustClear(local, incoming) {
-    var next = freshDailyGate(incoming, incoming && incoming.day);
-    var at = Math.max(positiveTime(local && local.clearedAt), positiveTime(next.clearedAt));
-    if (at) next.clearedAt = at;
-    var day = next.day;
-    if (local && local.cleared && String(local.day || "") === day) next.cleared = true;
-    if (incoming && incoming.cleared && String(incoming.day || "") === day) next.cleared = true;
-    return next;
+    return mergeMustPractice(local, incoming);
   }
 
   /**
@@ -535,10 +594,13 @@
    * same-day hold is omitted from every slot, including a short SM-2 due.
    * opts.continuing re-adds same-day unheld streaks of 1 or 2 that are no
    * longer SM-2 due. They leave only when held becomes true at 3 correct.
-   * After a real clear, opts.record.clearedAt closes automatic intake.
+   * After a same-day clear, opts.record.clearedAt closes automatic intake.
    * A card comes back only when its wrong-book row has practiceMissAt
-   * after that time. Due, older book rows, and ALS do not.
+   * after that time. Due, older book rows, and ALS do not. A later
+   * calendar day ignores yesterday's clear.
    * Red due and wrong-book cards are ordered before yellow, then the rest.
+   * The daily cap keeps MUST_DAILY_CAP minus doneToday cards, and still
+   * keeps same-day mid-streak cards.
    */
   function practicedMissAfter(book, item, cutoff) {
     var row = bookRowFor(book, item);
@@ -560,6 +622,49 @@
       bands[mustPriorityBand(items[i], toneFor(items[i], opts))].push(items[i]);
     }
     return bands[0].concat(bands[1], bands[2]);
+  }
+
+  function midStreakMust(item, opts, day) {
+    var id = itemId(item);
+    if (!id) return false;
+    if (item && item.fromContinuing) return true;
+    if (unheldMustStreak(opts.hold, id, day)) return true;
+    var row = bookRowFor(opts.book || {}, item);
+    return !!(row && row.active && !row.watching && (row.streak || 0) > 0);
+  }
+
+  /**
+   * Keep mid-streak cards, then fill the remaining daily slots in
+   * priority order. After a same-day clear the remaining-slot budget
+   * is the full cap so post-clear misses can still enter.
+   */
+  function capMustQueue(ordered, opts, gate, cap) {
+    if (!isFinite(cap) || cap <= 0) return ordered;
+    var day = opts.day == null ? "" : String(opts.day);
+    var continuing = [];
+    var i;
+    for (i = 0; i < ordered.length; i++) {
+      if (midStreakMust(ordered[i], opts, day)) continuing.push(ordered[i]);
+    }
+    var slots = gate && gate.cleared ? cap : Math.max(0, cap - doneTodayCount(gate));
+    var picked = {};
+    var kept = 0;
+    for (i = 0; i < ordered.length && kept < slots; i++) {
+      var id = itemId(ordered[i]);
+      if (!id || picked[id]) continue;
+      picked[id] = true;
+      kept++;
+    }
+    for (i = 0; i < continuing.length; i++) {
+      var extraId = itemId(continuing[i]);
+      if (!extraId || picked[extraId]) continue;
+      picked[extraId] = true;
+    }
+    var out = [];
+    for (i = 0; i < ordered.length; i++) {
+      if (picked[itemId(ordered[i])]) out.push(ordered[i]);
+    }
+    return out;
   }
 
   function buildMustQueue(dueItems, wrongItems, alsItems, opts) {
@@ -619,10 +724,7 @@
     }
     var ordered = orderMustBands(merged, opts);
     var cap = opts.maxItems == null ? MUST_DAILY_CAP : Number(opts.maxItems);
-    if (isFinite(cap) && cap > 0 && ordered.length > cap) {
-      return ordered.slice(0, cap);
-    }
-    return ordered;
+    return capMustQueue(ordered, opts, gate, cap);
   }
 
   /** One correct rating inside 错词本 or 今日必练. Three in a row leaves today's queue and keeps the row. */
@@ -679,6 +781,8 @@
     freshDailyGate: freshDailyGate,
     markDailyGate: markDailyGate,
     noteMustRoundEnd: noteMustRoundEnd,
+    noteMustCompleted: noteMustCompleted,
+    mergeMustPractice: mergeMustPractice,
     retainMustClear: retainMustClear,
     shouldShowSoftGate: shouldShowSoftGate,
     homePrimacy: homePrimacy,

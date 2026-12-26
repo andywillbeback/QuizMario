@@ -126,4 +126,27 @@ assert.strictEqual(wrapped.updatedAt, "2026-03-03T00:00:00.000Z");
 assert.strictEqual(m.normalizeCloudSave(null), null);
 assert.strictEqual(m.normalizeCloudSave({ save: "not-json{" }), null);
 
+{
+  const grok = require("../grok/sync-merge.js");
+  const day = "2026-12-26";
+  const next = "2026-12-27";
+  const merged = grok.mergeMustPractice(
+    { day: day, started: true, doneToday: 4, clearedAt: 10 },
+    { day: day, dismissed: true, doneToday: 9, cleared: true, clearedAt: 20 }
+  );
+  assert.strictEqual(merged.doneToday, 9);
+  assert.strictEqual(merged.cleared, true);
+  assert.strictEqual(merged.clearedAt, 20);
+  assert.strictEqual(merged.started, true);
+  assert.strictEqual(merged.dismissed, true);
+  const rolled = grok.mergeMustPractice(
+    { day: day, cleared: true, clearedAt: 20, doneToday: 40 },
+    { day: next, started: false, dismissed: false }
+  );
+  assert.strictEqual(rolled.day, next);
+  assert.ok(!rolled.cleared);
+  assert.ok(!rolled.clearedAt);
+  assert.ok(!rolled.doneToday);
+}
+
 console.log("sync-merge tests passed");

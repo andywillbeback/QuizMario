@@ -133,6 +133,45 @@
     return { source: choice.source, reason: choice.reason, upload: upload };
   }
 
+  function positiveTime(value) {
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function doneTodayCount(row) {
+    var n = Math.floor(Number(row && row.doneToday) || 0);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  /**
+   * Same-day mustPractice merge. The later calendar day wins and drops an
+   * older clear. On one day, clearedAt and doneToday take Math.max.
+   */
+  function mergeMustPractice(local, remote) {
+    var a = local && typeof local === "object" ? local : {};
+    var b = remote && typeof remote === "object" ? remote : {};
+    var dayA = String(a.day || "");
+    var dayB = String(b.day || "");
+    var day = dayA > dayB ? dayA : dayB;
+    var next = { day: day, started: false, dismissed: false };
+    var rows = [a, b];
+    var clearedAt = 0;
+    var done = 0;
+    var i;
+    for (i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (String(row.day || "") !== day) continue;
+      if (row.started) next.started = true;
+      if (row.dismissed) next.dismissed = true;
+      if (row.cleared) next.cleared = true;
+      clearedAt = Math.max(clearedAt, positiveTime(row.clearedAt));
+      done = Math.max(done, doneTodayCount(row));
+    }
+    if (clearedAt) next.clearedAt = clearedAt;
+    if (done) next.doneToday = done;
+    return next;
+  }
+
   /** Row from user_progress → save object, or null. */
   function normalizeCloudSave(row) {
     if (!row || typeof row !== "object") return null;
@@ -157,6 +196,7 @@
     isCloudConfigured: isCloudConfigured,
     chooseNewerSave: chooseNewerSave,
     planSync: planSync,
+    mergeMustPractice: mergeMustPractice,
     normalizeCloudSave: normalizeCloudSave,
   };
 });

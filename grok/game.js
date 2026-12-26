@@ -2647,6 +2647,7 @@
     // while the play screen is still up. A sync remount can send the student
     // home before that. Write the clear on this answer, in the same save.
     if (sessionKind === "must") {
+      noteMustCardProgress(currentCard, nowMs);
       const leftNow = mustPracticeItems(nowMs).length;
       const round = RQ.noteMustRoundEnd(save.mustPractice, todayKey(nowMs), leftNow, nowMs);
       if (round.cleared) save.mustPractice = round.record;
@@ -4361,6 +4362,8 @@
     if (row.cleared) next.cleared = true;
     const clearedAt = Number(row.clearedAt);
     if (Number.isFinite(clearedAt) && clearedAt > 0) next.clearedAt = clearedAt;
+    const doneToday = Math.floor(Number(row.doneToday) || 0);
+    if (Number.isFinite(doneToday) && doneToday > 0) next.doneToday = doneToday;
     return next;
   }
 
@@ -4711,17 +4714,40 @@
     return '<div class="fb-meta">确认本次复习后，按 FSRS 排程移出今日必练。</div>';
   }
 
-  function mustPracticeItems(now) {
+  function mustQueueOpts(now, extra) {
     const when = now || Date.now();
     const day = todayKey(when);
-    return RQ.buildMustQueue(dueQueueItems(when), wrongBookQueueItems(), alsReviewItems(), {
+    return Object.assign({
       day: day,
       book: ensureWrongBook(),
       hold: save.mustDayHold,
       continuing: continuingMustItems(day),
       tone: practiceTone,
       record: save.mustPractice,
-    });
+    }, extra || {});
+  }
+
+  function mustPracticeItems(now) {
+    const when = now || Date.now();
+    return RQ.buildMustQueue(dueQueueItems(when), wrongBookQueueItems(), alsReviewItems(), mustQueueOpts(when));
+  }
+
+  function mustCardStillQueued(card, now) {
+    const id = card && (card.key || card.cardKey);
+    if (!id) return false;
+    const when = now || Date.now();
+    const items = RQ.buildMustQueue(
+      dueQueueItems(when),
+      wrongBookQueueItems(),
+      alsReviewItems(),
+      mustQueueOpts(when, { maxItems: 0 })
+    );
+    return items.some((it) => (it.key || it.cardKey) === id);
+  }
+
+  function noteMustCardProgress(card, now) {
+    if (!card || mustCardStillQueued(card, now)) return;
+    save.mustPractice = RQ.noteMustCompleted(save.mustPractice, todayKey(now), 1);
   }
 
   function queueModeLabel(kind) {
